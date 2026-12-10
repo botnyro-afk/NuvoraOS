@@ -1,0 +1,203 @@
+name: NuvoraOS Otomatik Sürüm
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/stale.yml'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Sürüm artışı (patch=küçük düzeltme, minor=yeni özellik, major=büyük değişim)'
+        required: false
+        default: 'patch'
+        type: choice
+        options: [patch, minor, major]
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      # ── Kaynak kodu çek ────────────────────────────────────────────────────
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Git yapılandırması
+        run: |
+          git config user.name "NuvoraOS Bot"
+          git config user.email "bot@nuvoraos.app"
+
+      # ── Araçları kur ───────────────────────────────────────────────────────
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # ── Sürüm numarası artır ───────────────────────────────────────────────
+      - name: Sürüm artır
+        id: version
+        shell: bash
+        run: |
+          CURRENT=$(node -e "process.stdout.write(require('./package.json').version)")
+          IFS='.' read -r major minor patch <<< "$CURRENT"
+          BUMP="${{ inputs.bump || 'patch' }}"
+
+          case "$BUMP" in
+            major) NEW="$((major+1)).0.0" ;;
+            minor) NEW="$major.$((minor+1)).0" ;;
+            *)     NEW="$major.$minor.$((patch+1))" ;;
+          esac
+
+          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NEW"    >> "$GITHUB_OUTPUT"
+          echo "Sürüm: $CURRENT → $NEW"
+
+          # package.json güncelle
+          node -e "
+            const fs = require('fs');
+            const p  = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            p.version = '$NEW';
+            fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
+          "
+
+          # tauri.conf.json güncelle
+          node -e "
+            const fs = require('fs');
+            const c  = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+            c.version = '$NEW';
+            fs.writeFileSync('src-tauri/tauri.conf.json', JSON.stringify(c, null, 2) + '\n');
+          "
+
+          # Cargo.toml güncelle
+          sed -i "0,/^version = \"[^\"]*\"/{s/^version = \"[^\"]*\"/version = \"$NEW\"/}" src-tauri/Cargo.toml
+
+      # ── Sürüm notları oluştur ──────────────────────────────────────────────
+      - name: Sürüm notları oluştur
+        id: notes
+        shell: bash
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          PREV=$(git tag --sort=-version:refname | grep '^v' | head -n1)
+          RANGE="${PREV:+${PREV}..}HEAD"
+          DATE=$(date -u '+%d %B %Y')
+
+          NOTES="## NuvoraOS v${V}"$'\n'
+          NOTES+="_${DATE}_"$'\n\n'
+
+          FEAT="" FIX="" OTHER=""
+          while IFS= read -r line; do
+            [[ -z "$line" ]] && continue
+            if   [[ "$line" =~ ^feat ]]; then FEAT+=$'\n'"- ${line#*: }"
+            elif [[ "$line" =~ ^fix  ]]; then FIX+=$'\n'"- ${line#*: }"
+            else OTHER+=$'\n'"- $line"
+            fi
+          done < <(git log $RANGE --pretty=format:"%s" --no-merges 2>/dev/null || echo "İlk sürüm")
+
+          [[ -n "$FEAT"  ]] && NOTES+="### ✨ Yeni Özellikler${FEAT}"$'\n\n'
+          [[ -n "$FIX"   ]] && NOTES+="### 🐛 Düzeltmeler${FIX}"$'\n\n'
+          [[ -n "$OTHER" ]] && NOTES+="### 🔧 Değişiklikler${OTHER}"$'\n\n'
+          [[ -n "$PREV"  ]] && NOTES+="**Tüm değişiklikler**: https://github.com/$GITHUB_REPOSITORY/compare/${PREV}...v${V}"
+
+          printf '%s' "$NOTES" > notes.md
+          echo "--- Sürüm Notları ---"
+          cat notes.md
+
+          {
+            echo 'body<<NOTES_EOF'
+            cat notes.md
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      # ── Sürümü commit et ve tag ekle ───────────────────────────────────────
+      - name: Commit ve tag
+        shell: bash
+        run: |
+          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+          git diff --staged --quiet || git commit -m "chore: v${{ steps.version.outputs.version }}"
+          git tag "v${{ steps.version.outputs.version }}"
+          git push origin main --follow-tags
+
+      # ── Frontend bağımlılıkları ────────────────────────────────────────────
+      - name: Bağımlılıkları yükle
+        run: bun install
+
+      # ── Tauri derleme ve GitHub Release ───────────────────────────────────
+      - name: Tauri uygulamasını derle ve yayınla
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN:                     ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY:        ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName:         v${{ steps.version.outputs.version }}
+          releaseName:     "NuvoraOS v${{ steps.version.outputs.version }}"
+          releaseBody:     ${{ steps.notes.outputs.body }}
+          releaseDraft:    false
+          prerelease:      false
+          includeUpdaterJson:    true
+          updaterJsonPreferNsis: true
+
+      # ── Güncelleme dosyasını düzenle ───────────────────────────────────────
+      - name: Güncelleme artifact'larını düzenle
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          TAG="v${V}"
+          OLD="NuvoraOS_${V}_x64-setup.exe"
+          NEW="NuvoraOS_${V}_x64-updater.exe"
+
+          mkdir -p tmp-updater
+          gh release download "$TAG" -p "$OLD" -p latest.json -D tmp-updater --clobber 2>/dev/null || true
+
+          if [ -f "tmp-updater/$OLD" ]; then
+            mv "tmp-updater/$OLD" "tmp-updater/$NEW"
+            node -e "
+              const fs = require('fs');
+              const j = JSON.parse(fs.readFileSync('tmp-updater/latest.json', 'utf8'));
+              for (const k of Object.keys(j.platforms || {})) {
+                j.platforms[k].url = j.platforms[k].url.replace('$OLD', '$NEW');
+              }
+              if (j.platforms && j.platforms['windows-x86_64'] && !j.platforms['windows-x86_64-nsis']) {
+                j.platforms['windows-x86_64-nsis'] = j.platforms['windows-x86_64'];
+              }
+              fs.writeFileSync('tmp-updater/latest.json', JSON.stringify(j, null, 2));
+            "
+            gh release upload "$TAG" "tmp-updater/$NEW" tmp-updater/latest.json --clobber
+            gh release delete-asset "$TAG" "$OLD" -y || true
+            echo "Güncelleme dosyası yeniden adlandırıldı: $OLD → $NEW"
+          fi
+
+      # ── Taşınabilir (portable) build ──────────────────────────────────────
+      - name: Taşınabilir build paketle
+        shell: bash
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          cd src-tauri/target/release
+          7z a "NuvoraOS-${V}-windows-x64-portable.zip" nuvoraos.exe
+          mv "NuvoraOS-${V}-windows-x64-portable.zip" "$GITHUB_WORKSPACE/"
+
+      - name: Taşınabilir build'i yayınla
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          gh release upload "v${V}" "NuvoraOS-${V}-windows-x64-portable.zip" --clobber
+          echo "✅ NuvoraOS v${V} başarıyla yayınlandı!"
