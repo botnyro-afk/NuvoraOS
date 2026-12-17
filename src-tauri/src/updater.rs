@@ -9,7 +9,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{UpdaterBuilder, UpdaterExt};
 
 /// Minimum time between background update checks. Manual checks bypass this.
-const CHECK_INTERVAL_SECS: i64 = 24 * 60 * 60;
+/// Kept short so a freshly published release shows up the same day.
+const CHECK_INTERVAL_SECS: i64 = 30 * 60;
 /// Network timeout for a single manifest request.
 const CHECK_TIMEOUT_SECS: u64 = 20;
 /// Maximum time allowed for downloading and launching an update installer.

@@ -2203,6 +2203,7 @@ unsafe extern "system" fn mouse_hook_proc(code: i32, wparam: WPARAM, lparam: LPA
         let pt = &*(lparam.0 as *const MSLLHOOKSTRUCT);
         MOUSE_X.store(pt.pt.x, Ordering::Relaxed);
         MOUSE_Y.store(pt.pt.y, Ordering::Relaxed);
+        crate::bongocat::note_move(pt.pt.x, pt.pt.y);
         MOUSE_DIRTY.store(true, Ordering::Relaxed);
         if let Some(worker) = MOUSE_WORKER.get() {
             worker.unpark();

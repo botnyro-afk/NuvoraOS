@@ -1,6 +1,6 @@
 [package]
 name = "nuvoraos-installer"
-version = "1.0.1"
+version = "1.0.3"
 description = "NuvoraOS installer"
 authors = ["botnyro-afk"]
 edition = "2021"

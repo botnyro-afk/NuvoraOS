@@ -4,10 +4,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 type Paw = "left" | "right" | null;
+type Look = { x: number; y: number };
 
 export function Pet() {
   const [paw, setPaw] = useState<Paw>(null);
   const [blink, setBlink] = useState(false);
+  const [look, setLook] = useState<Look>({ x: 0, y: 0 });
+  const [happy, setHappy] = useState(false);
   const timers = useRef<number[]>([]);
 
   const press = useCallback((side: Exclude<Paw, null>) => {
@@ -16,12 +19,16 @@ export function Pet() {
   }, []);
 
   useEffect(() => {
-    const unlisten = listen<string>("pet-input", (event) => {
+    const unlistenInput = listen<string>("pet-input", (event) => {
       if (event.payload === "key") press("left");
       else if (event.payload === "mouse") press("right");
     });
+    const unlistenCursor = listen<[number, number]>("pet-cursor", (event) => {
+      setLook({ x: event.payload[0], y: event.payload[1] });
+    });
     return () => {
-      unlisten.then((off) => off());
+      unlistenInput.then((off) => off());
+      unlistenCursor.then((off) => off());
       timers.current.forEach((timer) => clearTimeout(timer));
     };
   }, [press]);
@@ -48,12 +55,33 @@ export function Pet() {
     await getCurrentWebviewWindow().hide();
   };
 
+  const lookStyle = {
+    transform: `translate(${(look.x * 7).toFixed(1)}px, ${(look.y * 5).toFixed(1)}px) rotate(${(look.x * 5).toFixed(1)}deg)`,
+  };
+  const eyeStyle = {
+    transform: `translate(${(look.x * 2.5).toFixed(1)}px, ${(look.y * 2).toFixed(1)}px)`,
+  };
+
   return (
     <div className="pet" data-tauri-drag-region>
       <button className="pet-close" onClick={close} aria-label="Kapat">
         ×
       </button>
-      <svg viewBox="0 0 260 260" className="pet-cat" data-tauri-drag-region xmlns="http://www.w3.org/2000/svg">
+      {happy && (
+        <div className="pet-hearts" aria-hidden>
+          <span>♥</span>
+          <span>♥</span>
+          <span>♥</span>
+        </div>
+      )}
+      <svg
+        viewBox="0 0 260 260"
+        className={`pet-cat${happy ? " happy" : ""}`}
+        data-tauri-drag-region
+        xmlns="http://www.w3.org/2000/svg"
+        onMouseEnter={() => setHappy(true)}
+        onMouseLeave={() => setHappy(false)}
+      >
         <defs>
           <linearGradient id="pet-fur" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#fdfbff" />
@@ -98,30 +126,45 @@ export function Pet() {
           <path d="M150 208 v-4 M159 208 v-5 M168 208 v-4" stroke="#c9bfe6" strokeWidth="1.6" strokeLinecap="round" />
         </g>
 
-        <g className="pet-head">
-          <path d="M86 92 L78 54 q-2 -8 5 -4 L110 68 Z" fill="url(#pet-head)" />
-          <path d="M174 92 L182 54 q2 -8 -5 -4 L150 68 Z" fill="url(#pet-head)" />
-          <path d="M88 84 L84 62 L102 72 Z" fill="#f3b8cb" />
-          <path d="M172 84 L176 62 L158 72 Z" fill="#f3b8cb" />
-          <ellipse cx="130" cy="108" rx="54" ry="46" fill="url(#pet-head)" />
-        </g>
+        <g className="pet-look" style={lookStyle}>
+          <g className="pet-head">
+            <path d="M86 92 L78 54 q-2 -8 5 -4 L110 68 Z" fill="url(#pet-head)" />
+            <path d="M174 92 L182 54 q2 -8 -5 -4 L150 68 Z" fill="url(#pet-head)" />
+            <path d="M88 84 L84 62 L102 72 Z" fill="#f3b8cb" />
+            <path d="M172 84 L176 62 L158 72 Z" fill="#f3b8cb" />
+            <ellipse cx="130" cy="108" rx="54" ry="46" fill="url(#pet-head)" />
 
-        <g className={`pet-eyes${blink ? " blink" : ""}`}>
-          <ellipse cx="110" cy="104" rx="6.5" ry="8.5" fill="#2a2438" />
-          <ellipse cx="150" cy="104" rx="6.5" ry="8.5" fill="#2a2438" />
-          <circle cx="112" cy="101" r="2" fill="#ffffff" />
-          <circle cx="152" cy="101" r="2" fill="#ffffff" />
-        </g>
+            <g className="pet-eyes-look" style={eyeStyle}>
+              {happy ? (
+                <g fill="none" stroke="#2a2438" strokeWidth="3" strokeLinecap="round">
+                  <path d="M103 107 q7 -10 14 0" />
+                  <path d="M143 107 q7 -10 14 0" />
+                </g>
+              ) : (
+                <g className={`pet-eyes${blink ? " blink" : ""}`}>
+                  <ellipse cx="110" cy="104" rx="6.5" ry="8.5" fill="#2a2438" />
+                  <ellipse cx="150" cy="104" rx="6.5" ry="8.5" fill="#2a2438" />
+                  <circle cx="112" cy="101" r="2" fill="#ffffff" />
+                  <circle cx="152" cy="101" r="2" fill="#ffffff" />
+                </g>
+              )}
+            </g>
 
-        <ellipse cx="96" cy="122" rx="8" ry="4.5" fill="#f7b7c8" opacity="0.75" />
-        <ellipse cx="164" cy="122" rx="8" ry="4.5" fill="#f7b7c8" opacity="0.75" />
+            <ellipse cx="96" cy="122" rx="8" ry="4.5" fill="#f7b7c8" opacity="0.75" />
+            <ellipse cx="164" cy="122" rx="8" ry="4.5" fill="#f7b7c8" opacity="0.75" />
 
-        <path d="M126 116 h8 l-4 4 Z" fill="#e39ab4" />
-        <path d="M130 120 q0 6 -7 7 M130 120 q0 6 7 7" fill="none" stroke="#b9a8d8" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M126 116 h8 l-4 4 Z" fill="#e39ab4" />
+            {happy ? (
+              <path d="M118 122 q12 12 24 0" fill="none" stroke="#b9a8d8" strokeWidth="2" strokeLinecap="round" />
+            ) : (
+              <path d="M130 120 q0 6 -7 7 M130 120 q0 6 7 7" fill="none" stroke="#b9a8d8" strokeWidth="1.6" strokeLinecap="round" />
+            )}
 
-        <g stroke="#c9bfe6" strokeWidth="1.4" strokeLinecap="round">
-          <path d="M74 112 h-14 M75 118 l-14 4" />
-          <path d="M186 112 h14 M185 118 l14 4" />
+            <g stroke="#c9bfe6" strokeWidth="1.4" strokeLinecap="round">
+              <path d="M74 112 h-14 M75 118 l-14 4" />
+              <path d="M186 112 h14 M185 118 l14 4" />
+            </g>
+          </g>
         </g>
       </svg>
     </div>
