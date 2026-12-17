@@ -3061,6 +3061,10 @@ pub fn save_setting(app: AppHandle, key: String, value: serde_json::Value) -> Re
         crate::hotkeys::reload();
     }
 
+    if key == "nectar-bongocat-enabled" {
+        crate::bongocat::apply(&app);
+    }
+
     if key == "nectar-language" {
         crate::i18n::refresh_tray_labels(&app);
     }

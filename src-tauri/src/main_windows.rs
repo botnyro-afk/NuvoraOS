@@ -254,6 +254,7 @@ fn main() {
             startup::mark("setup started");
             crate::utils::init_settings_cache(app.handle());
             hotkeys::start(app.handle().clone());
+            crate::bongocat::init(app.handle());
             init_taskbar_marker(app.handle());
             // Crash-recovery: if a previous session was force-killed while the native
             // taskbar was hidden, restore it now. Runs before the frontend re-hides it

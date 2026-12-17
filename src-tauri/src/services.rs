@@ -134,6 +134,7 @@ unsafe extern "system" fn keyboard_hook_proc(code: i32, wparam: windows::Win32::
 
         // Only physical keys count, our own injected taps must not loop back in.
         if (kb.flags.0 & LLKHF_INJECTED.0) == 0 {
+            crate::bongocat::note_key(is_down);
             if vk_code == VK_LWIN || vk_code == VK_RWIN {
                 if is_down {
                     // Auto-repeat re-sends keydown while held, only the first press starts a combo.
@@ -2193,6 +2194,9 @@ pub fn setup_mouse_hook(app_handle: AppHandle) {
 }
 
 unsafe extern "system" fn mouse_hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> windows::Win32::Foundation::LRESULT {
+    if code >= 0 && (wparam.0 == WM_LBUTTONDOWN as usize || wparam.0 == windows::Win32::UI::WindowsAndMessaging::WM_RBUTTONDOWN as usize) {
+        crate::bongocat::note_mouse();
+    }
     if code >= 0 && wparam.0 == WM_MOUSEMOVE as usize && !SHUTTING_DOWN.load(Ordering::Relaxed) {
         crate::diagnostics::HOOK_EVENTS.fetch_add(1, Ordering::Relaxed);
         crate::diagnostics::HOOK_LAST_EVENT_MS.store(now_ms(), Ordering::Relaxed);

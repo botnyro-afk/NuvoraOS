@@ -31,6 +31,7 @@ mod license;
 #[cfg(windows)] mod desktop_cleaner;
 #[cfg(windows)] mod launchers;
 #[cfg(windows)] mod hotkeys;
+#[cfg(windows)] mod bongocat;
 #[cfg(windows)] mod connections;
 #[cfg(windows)] mod audio_devices;
 #[cfg(windows)] mod shelf;

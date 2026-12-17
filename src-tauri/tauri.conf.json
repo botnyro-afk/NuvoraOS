@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "NuvoraOS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "identifier": "com.nuvoraos.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -76,6 +76,28 @@
         "skipTaskbar": true,
         "shadow": false,
         "visible": false
+      },
+      {
+        "label": "pet",
+        "title": "Bongo Cat",
+        "url": "pet.html",
+        "width": 260,
+        "height": 260,
+        "x": 0,
+        "y": 0,
+        "decorations": false,
+        "transparent": true,
+        "backgroundColor": "#00000000",
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "alwaysOnTop": true,
+        "focus": false,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -113,7 +135,7 @@
       "endpoints": [
         "https://github.com/botnyro-afk/NuvoraOS/releases/latest/download/latest.json"
       ],
-      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklFUkdRa0k0T1RCRU16UTNOVE0yTnpRS1VsZFNNRTV1VlRCRVdXMDNNelZ1ZEdweFVucDRVbmgxWTBKSFpHWXlSa1ZNVjNKVWIzWlZNRFpPVFM4eEx6ZFNUWE0xVDFsNk5UTUs="
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdCRDNCNTdERkNFNEMwQkQKUldTOXdPVDhmYlhUZXpRYXJ3WnJaZkd6OVRvZEdjb0szUWs4cENLT1ZJR0cwdHMvV0IxZXFCZy8K"
     }
   }
 }

@@ -1,11 +1,11 @@
-import './platform';
+import { isLinux } from './platform';
 import { StrictMode, useState, useEffect, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Effect, EffectState } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Settings, Palette, PanelTop, Monitor, Layers, Info, Bug, Snowflake } from "lucide-react";
+import { Settings, Palette, PanelTop, Monitor, Layers, Info, Bug, Snowflake, Cat } from "lucide-react";
 import { WindowControls } from "./components/WindowControls";
 import {
   useSettings,
@@ -21,6 +21,7 @@ import {
   ProLicenseModal,
 } from "./settings/index";
 import { SnowTab } from "./settings/SnowTab";
+import { PetTab } from "./settings/PetTab";
 import { DEFAULT_SNOW_SETTINGS, type SnowSettings } from "./components/SnowEffect";
 import { RobotIcon } from "./components/RobotSvg";
 import type { SettingsTab } from "./settings/index";
@@ -40,6 +41,7 @@ const TABS: { id: SettingsTab; labelKey: string; icon: ComponentType<{ size?: nu
   { id: "dock", labelKey: "tabs.dock", icon: Monitor },
   { id: "overlays", labelKey: "tabs.overlays", icon: Layers },
   { id: "snow", labelKey: "tabs.snow", icon: Snowflake },
+  { id: "pet", labelKey: "tabs.pet", icon: Cat },
   { id: "cleaner", labelKey: "tabs.cleaner", icon: RobotIcon },
   { id: "about", labelKey: "tabs.about", icon: Info },
   { id: "diagnostics", labelKey: "tabs.diagnostics", icon: Bug },
@@ -154,7 +156,7 @@ function SettingsApp() {
       <div className="settings-body">
         <div className="settings-sidebar">
           <SettingsSearchBox query={query} setQuery={setQuery} onEnter={() => hits[0] && pick(hits[0])} />
-          {TABS.map(({ id, labelKey, icon: Icon }) => (
+          {(isLinux ? TABS.filter((tab) => tab.id !== "pet") : TABS).map(({ id, labelKey, icon: Icon }) => (
             <button
               key={id}
               className={`sidebar-tab ${activeTab === id || (id === "notch" && activeTab === "calendar-sync") ? "active" : ""}`}
@@ -392,6 +394,7 @@ function SettingsApp() {
               onSettingsChange={setSnowSettings}
             />
           )}
+          {!query.trim() && activeTab === "pet" && <PetTab />}
           {!query.trim() && activeTab === "cleaner" && <CleanerTab />}
           {!query.trim() && activeTab === "about" && (
             <AboutTab
