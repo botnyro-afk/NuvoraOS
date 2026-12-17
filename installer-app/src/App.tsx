@@ -22,6 +22,7 @@ import {
 
 type Screen =
   | "loading"
+  | "hello"
   | "welcome"
   | "options"
   | "installing"
@@ -157,6 +158,54 @@ function Toggle({
   );
 }
 
+const GREETINGS = [
+  "Hello",
+  "Merhaba",
+  "Bonjour",
+  "Hola",
+  "Hallo",
+  "Ciao",
+  "Olá",
+  "Привет",
+  "こんにちは",
+  "안녕하세요",
+  "你好",
+  "مرحبا",
+  "Hej",
+  "Namaste",
+];
+
+function HelloScreen({ onDone }: { onDone: () => void }) {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    const delay = index === 0 ? 1500 : 750;
+    const timer = window.setTimeout(() => {
+      if (index >= GREETINGS.length - 1) onDone();
+      else setIndex((i) => i + 1);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [index, onDone]);
+
+  return (
+    <motion.div key="hello" className="hello-screen" onClick={onDone} {...screenVariants}>
+      <AnimatePresence mode="wait">
+        <motion.span
+          key={index}
+          className="hello-word"
+          initial={{ opacity: 0, y: 10, filter: "blur(10px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: -10, filter: "blur(10px)" }}
+          transition={{ duration: 0.28 }}
+        >
+          {GREETINGS[index]}
+        </motion.span>
+      </AnimatePresence>
+      <span className="hello-brand">NuvoraOS</span>
+    </motion.div>
+  );
+}
+
 function buildFeedbackUrl(reason: string, comment: string, appVersion: string): string {
   const params = new URLSearchParams({
     template: "uninstall_feedback.yml",
@@ -204,7 +253,7 @@ export default function App() {
         setScreen("installing");
         runInstall(dir, s.prefillAllUsers, s.prefillDesktopShortcut);
       } else {
-        setScreen("welcome");
+        setScreen("hello");
       }
     }).catch((e) => {
       setErrorMsg(String(e));
@@ -300,6 +349,8 @@ export default function App() {
               Loading...
             </motion.div>
           )}
+
+          {screen === "hello" && <HelloScreen onDone={() => setScreen("welcome")} />}
 
           {screen === "welcome" && (
             <motion.div key="welcome" className="screen welcome-screen" {...screenVariants}>

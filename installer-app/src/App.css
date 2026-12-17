@@ -522,6 +522,34 @@ p {
   line-height: 1.4;
 }
 
+.hello-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.hello-word {
+  font-size: 56px;
+  font-weight: 650;
+  letter-spacing: -1.5px;
+  line-height: 1.1;
+  color: #ffffff;
+  text-shadow: 0 6px 40px rgba(160, 120, 255, 0.35);
+  will-change: opacity, filter, transform;
+}
+
+.hello-brand {
+  font-size: 11px;
+  letter-spacing: 7px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+}
+
 @media (max-height: 520px) {
   .title-bar { height: 30px; }
   .content { padding: 0 28px 18px; }
