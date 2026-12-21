@@ -42,11 +42,6 @@ const REFRESH_AFTER_MS = 12 * 60 * 60 * 1000;
 // payment flow is re-enabled. Flip this to true to bring the buy buttons back.
 const PAYMENTS_ENABLED = false;
 
-// The Lifetime bundle is the only product we sell: it unlocks every theme and
-// pet. The individual cards stay in the code, just hidden, so the design is
-// untouched and they can come back by flipping this flag.
-const SHOW_ALL_PRODUCTS: boolean = false;
-
 function ThemeIcon({ theme }: { theme: SeasonEffect }) {
   if (theme === "venom") return <Skull size={19} strokeWidth={1.7} />;
   if (theme === "bordeaux") return <Wine size={19} strokeWidth={1.7} />;
@@ -338,7 +333,6 @@ export function StoreTab() {
         </div>
       </div>
 
-      {SHOW_ALL_PRODUCTS && (
       <section className="store-section">
         <div className="store-section-head">
           <h3>{t("store.pets.title")}</h3>
@@ -354,13 +348,6 @@ export function StoreTab() {
             <span className="store-card-pets">{t("store.pets.every")}</span>
           </div>
           <div className="store-card-foot">
-            <span className="store-card-price">
-              {formatPrice(PETS_PRODUCT).primary}
-              {formatPrice(PETS_PRODUCT).secondary && (
-                <span className="store-usd">{formatPrice(PETS_PRODUCT).secondary}</span>
-              )}
-              {PETS_PRODUCT.doner && <span className="store-doner">{PETS_PRODUCT.doner}</span>}
-            </span>
             <span>
               {!petsOwned && hasLoadedPack("pets") && (
                 <button
@@ -384,7 +371,7 @@ export function StoreTab() {
                 ? t("store.owned")
                 : PAYMENTS_ENABLED
                   ? t("store.buy")
-                  : t("store.soon")}
+                  : t("store.included")}
             </button>
           </div>
           {petPreview && (
@@ -394,9 +381,7 @@ export function StoreTab() {
           )}
         </article>
       </section>
-      )}
 
-      {SHOW_ALL_PRODUCTS && (
       <section className="store-section">
         <div className="store-section-head">
           <h3>{t("store.premium")}</h3>
@@ -418,13 +403,6 @@ export function StoreTab() {
                   <p>{t(product.descKey)}</p>
                 </div>
                 <div className="store-card-foot">
-                  <span className="store-card-price">
-                    {formatPrice(product).primary}
-                    {formatPrice(product).secondary && (
-                      <span className="store-usd">{formatPrice(product).secondary}</span>
-                    )}
-                    {product.doner && <span className="store-doner">{product.doner}</span>}
-                  </span>
                   {!owned && hasLoadedPack(theme) && (
                     <button
                       type="button"
@@ -446,7 +424,7 @@ export function StoreTab() {
                       ? t("store.owned")
                       : PAYMENTS_ENABLED
                         ? t("store.buy")
-                        : t("store.soon")}
+                        : t("store.included")}
                   </button>
                 </div>
               </article>
@@ -454,7 +432,6 @@ export function StoreTab() {
           })}
         </div>
       </section>
-      )}
 
       <section className="store-section store-key-section">
         <div className="store-section-head">

@@ -543,7 +543,7 @@
   "store.price.regional": "regional",
   "store.soon": "Soon",
   "store.premium": "Premium themes",
-  "store.premium.desc": "Buy a single theme or unlock the whole set.",
+  "store.premium.desc": "The Lifetime package unlocks all 15 themes.",
   "store.pets.title": "Pets",
   "store.pets.desc": "Every pet in one pack: the snowman, rabbit, cat, crab, frog, spider, raven, octopus and the rest. They also follow your cursor as a right-click AI companion.",
   "store.pets.every": "All pets · Cursor follow · Right-click AI",
@@ -1181,5 +1181,6 @@
   "connections.audio.devices": "Output",
   "connections.audio.mixerEmpty": "No apps playing audio right now",
   "connections.audio.mute": "Mute",
-  "connections.audio.unmute": "Unmute"
+  "connections.audio.unmute": "Unmute",
+  "store.included": "Included in Lifetime"
 }

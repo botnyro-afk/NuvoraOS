@@ -496,7 +496,7 @@
   "store.buy": "Satın al",
   "store.soon": "Yakında",
   "store.premium": "Premium temalar",
-  "store.premium.desc": "Tek tema al ya da hepsini aç.",
+  "store.premium.desc": "Lifetime paketi 15 temanın hepsini açar.",
   "store.pets.title": "Petler",
   "store.pets.desc": "Tüm petler tek pakette: kardan adam, tavşan, kedi, yengeç, kurbağa, örümcek, kuzgun, ahtapot ve diğerleri. Üstelik imlecini takip edip sağ tıkla yapay zekâ asistanına dönüşür.",
   "store.pets.every": "Tüm petler · İmleç takibi · Sağ tık AI asistanı",
@@ -1181,5 +1181,6 @@
   "connections.audio.devices": "Çıkış",
   "connections.audio.mixerEmpty": "Şu an ses çalan uygulama yok",
   "connections.audio.mute": "Sesi kapat",
-  "connections.audio.unmute": "Sesi aç"
+  "connections.audio.unmute": "Sesi aç",
+  "store.included": "Lifetime paketine dahil"
 }
