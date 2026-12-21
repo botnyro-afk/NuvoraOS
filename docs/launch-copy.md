@@ -45,7 +45,7 @@ the message a reason to exist beyond the link.
 Follow-up, only if they reply, never as a second cold message:
 
 > The core is free and GPLv3; optional premium themes and pets are sold through
-> Polar. Screenshots and a press kit are here:
+> Shopier. Screenshots and a press kit are here:
 > github.com/botnyro-afk/NuvoraOS/blob/main/PRESS.md
 
 ## Cold DM, Turkish

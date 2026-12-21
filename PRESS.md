@@ -61,7 +61,7 @@ Logo: [`docs/logo.png`](docs/logo.png). Social card: [`docs/social-preview.png`]
 - Not a Windows modification, not a patcher, no DLL injection, nothing that
   touches game files. Anti-cheat protected processes are left alone.
 - Not a freemium product with a locked build. The core is GPLv3 and free; premium
-  themes and pets are optional add-ons bought through Polar, and the full source
+  themes and pets are optional add-ons sold through Shopier, and the full source
   is public.
 
 ## Contact

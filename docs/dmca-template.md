@@ -44,7 +44,7 @@ the law.
 
 - Work: NuvoraOS theme pack(s) `<pack name and version>`
 - Licence: NuvoraOS Theme Pack Licence, <https://github.com/botnyro-afk/NuvoraOS/blob/main/THEME-LICENSE.md>
-- Sold at: `<Polar product URL>`
+- Sold at: `<Shopier product URL>`
 
 **2. Infringing material**
 

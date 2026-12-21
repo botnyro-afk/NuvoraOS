@@ -1,10 +1,12 @@
 # Terms of sale
 
-These terms cover the paid add-ons sold for NuvoraOS: the 15 individual premium
-themes (Toxic Vine, Blood, Black Tentacles, Great Wave, Marble Ivy, Wild Frontier,
-Pixel Lantern, Christmas, Wizarding, Mosaic, Onyx, Blush, Lotus, Autumn Deluxe
-and Blossom Deluxe), the **NuvoraOS Pets** pack and the **NuvoraOS Themes Lifetime**
-bundle. The app itself is free software under the GPLv3 — see [LICENSE](LICENSE).
+These terms cover the paid add-ons sold for NuvoraOS: the **NuvoraOS Themes
+Lifetime** bundle (every premium theme and pet, including later releases) and,
+where offered separately, the 15 individual premium themes (Toxic Vine, Blood,
+Black Tentacles, Great Wave, Marble Ivy, Wild Frontier, Pixel Lantern, Christmas,
+Wizarding, Mosaic, Onyx, Blush, Lotus, Autumn Deluxe and Blossom Deluxe) and the
+**NuvoraOS Pets** pack. The app itself is free software under the GPLv3 — see
+[LICENSE](LICENSE).
 
 Last updated: 20 December 2026.
 
@@ -12,10 +14,9 @@ Last updated: 20 December 2026.
 
 - **Seller:** Furkan Taha Akkose, an individual developer, Turkey.
 - **Contact:** NuvoraOStaskbar@outlook.com
-- **Merchant of record:** Polar Software, Inc. Polar runs the checkout, takes the
-  payment, issues the invoice, collects and pays the applicable taxes, and handles
-  card data. Polar's own [buyer terms](https://polar.sh/legal/terms) apply to the
-  payment itself.
+- **Payment provider:** Shopier (<https://www.shopier.com>) processes the checkout,
+  the payment, the invoice and the applicable taxes, and handles card data.
+  Shopier's own buyer terms apply to the payment itself.
 
 NuvoraOS never receives or stores your card details, your name or your address.
 
@@ -35,10 +36,10 @@ account is created.
 
 ## Delivery
 
-The key is emailed by Polar as soon as the payment clears, and it is also shown on
-the order confirmation page. Delivery is normally instant. If it has not arrived
-within an hour, check the spam folder, then mail the address above with your
-Polar order id.
+The key is sent by email (or through Discord, if that is how you ordered) once the
+payment is confirmed. Delivery is normally within a few hours; licences are
+created by hand. If it has not arrived within a day, check the spam folder, then
+mail the address above with your Shopier order id.
 
 ## About the GPLv3
 
@@ -74,7 +75,7 @@ This does not affect your mandatory consumer rights. If a key or pack does not
 work, is not delivered, stops working after a NuvoraOS update without a fix, or the
 product is not what was described, contact the address above and you will get a
 working key or a full refund. Refund requests are handled through email or
-directly via Polar, which is the merchant of record.
+directly via Shopier, which processes the payment.
 
 ## Support and updates
 

@@ -48,16 +48,16 @@ it round.**
 
 ## Delivery, activation and privacy
 
-Packs are sold through [Polar](https://polar.sh), which acts as the merchant of
-record. The key is emailed when the payment clears and is pasted in
-**Settings → Store**. Activation contacts Polar once and stores the verified record
-in the system keychain (with a local fallback file if the keychain is unavailable);
-it sends your licence key, Polar's public organisation id, a hashed device label
-(`Desktop-<hash> · <os>`), and a non-reversible hashed device identifier — no
-plaintext hostname, username, email or name. Downloading entitled `.nuvoraospack` files
-sends your licence key and Polar activation id to the NuvoraOS pack server
-(`nuvoraos-packs-worker.furknn-jpg.workers.dev`) solely for validation against Polar.
-Details in [PRIVACY.md](PRIVACY.md).
+Packs are sold through [Shopier](https://www.shopier.com). The key is sent after
+the payment is confirmed and is pasted in **Settings → Store**. Activation
+contacts the NuvoraOS licence server once and stores the verified record in the
+system keychain (with a local fallback file if the keychain is unavailable); it
+sends your licence key, a hashed device label (`Desktop-<hash> · <os>`), and a
+non-reversible hashed device identifier — no plaintext hostname, username, email
+or name. Downloading entitled `.nuvoraospack` files sends your licence key and
+activation id to the same NuvoraOS licence server
+(`nuvoraos-server.botnyro.workers.dev`) solely for validation. Details in
+[PRIVACY.md](PRIVACY.md).
 
 ## Refunds
 
