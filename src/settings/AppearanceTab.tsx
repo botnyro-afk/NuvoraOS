@@ -370,7 +370,12 @@ export function AppearanceTab({
           <div className="season-setting-block">
             <SettingRow icon={Snowflake} label={t("appearance.season")} desc={t("appearance.season.desc")} divider={false} />
             <div className="season-picker-grid" role="radiogroup" aria-label={t("appearance.season")}>
-              {seasonOptions.map((opt) => {
+              {seasonOptions
+                // A premium theme without its pack paints nothing, so offering
+                // it would look like the app is broken. Packs appear here as
+                // soon as they are downloaded.
+                .filter((opt) => !isPremiumTheme(opt.value) || hasLoadedPack(opt.value))
+                .map((opt) => {
                 const selected = seasonTheme === opt.value;
                 const locked = isPremiumTheme(opt.value) && !entitlementHasTheme(entitlements, opt.value);
                 return (
