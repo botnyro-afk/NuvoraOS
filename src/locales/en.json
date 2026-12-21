@@ -1202,5 +1202,6 @@
   "notif.status.allowed": "Windows notification access is on.",
   "notif.status.denied": "Windows notification access is off. Allow it in Settings > Privacy & security > Notifications.",
   "notif.status.fallback": "No Windows access; notifications are read from the screen instead.",
-  "notif.status.unsupported": "Notification capture is not supported on this platform."
+  "notif.status.unsupported": "Notification capture is not supported on this platform.",
+  "badge.new": "NEW"
 }

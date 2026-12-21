@@ -25,11 +25,11 @@ import "./Settings.css";
 
 type TabGroupId = "core" | "surfaces" | "system";
 
-const TABS: { id: SettingsTab; labelKey: string; group: TabGroupId; icon: typeof Settings }[] = [
+const TABS: { id: SettingsTab; labelKey: string; group: TabGroupId; icon: typeof Settings; isNew?: boolean }[] = [
   { id: "general", labelKey: "tabs.general", group: "core", icon: Settings },
   { id: "appearance", labelKey: "tabs.appearance", group: "core", icon: Palette },
   { id: "store", labelKey: "tabs.store", group: "core", icon: ShoppingBag },
-  { id: "notifications", labelKey: "tabs.notifications", group: "system", icon: Bell },
+  { id: "notifications", labelKey: "tabs.notifications", group: "system", icon: Bell, isNew: true },
   { id: "notch", labelKey: "tabs.notch", group: "surfaces", icon: PanelTop },
   { id: "dock", labelKey: "tabs.dock", group: "surfaces", icon: Monitor },
   { id: "overlays", labelKey: "tabs.overlays", group: "surfaces", icon: Layers },
@@ -236,7 +236,7 @@ function SettingsApp() {
               {TAB_GROUPS.map((group) => (
                 <div key={group} className="sidebar-group">
                   <div className="sidebar-group-label">{t(`settings.group.${group}`)}</div>
-                  {TABS.filter((tab) => tab.group === group).map(({ id, labelKey, icon: Icon }) => {
+                  {TABS.filter((tab) => tab.group === group).map(({ id, labelKey, icon: Icon, isNew }) => {
                     const isActive =
                       activeTab === id || (id === "notch" && activeTab === "calendar-sync");
                     return (
@@ -251,6 +251,7 @@ function SettingsApp() {
                           <Icon size={14} strokeWidth={1.85} />
                         </span>
                         <span className="side-tab-label">{t(labelKey)}</span>
+                        {isNew && <span className="side-tab-badge">{t("badge.new")}</span>}
                       </button>
                     );
                   })}

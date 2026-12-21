@@ -5356,3 +5356,22 @@ input:checked + .slider:before {
   line-height: 1.5;
   color: var(--text-muted);
 }
+
+.side-tab-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: linear-gradient(135deg, #b39dff, #7c6cff 55%, #ff8fb3);
+  box-shadow: 0 2px 8px rgba(124, 108, 255, 0.4);
+}
+
+.notif-app-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  object-fit: contain;
+}

@@ -45,12 +45,43 @@ export function NotificationsTab({
   // fall back to the real licence state.
   const isPro = DEV_UNLOCK || entitlements.allAccess || entitlements.themes.length > 0 || entitlements.pets;
   const [listenerStatus, setListenerStatus] = useState("");
+  const [appIcons, setAppIcons] = useState<Record<string, string>>({});
 
   useEffect(() => {
     invoke<string>("notifications_listener_status")
       .then(setListenerStatus)
       .catch(() => setListenerStatus("unsupported"));
   }, []);
+
+  // Real app logos for the per-app list: match each notification source
+  // against the installed apps the dock already knows how to draw, then ask
+  // the icon cache for its picture. A miss keeps the generic window icon.
+  useEffect(() => {
+    if (!isPro || notifKnownApps.length === 0) return;
+    let alive = true;
+    void (async () => {
+      const apps = await invoke<{ name: string; path: string }[]>("get_installed_apps").catch(
+        () => [] as { name: string; path: string }[]
+      );
+      const next: Record<string, string> = {};
+      for (const appName of notifKnownApps) {
+        const wanted = appName.toLowerCase();
+        const match =
+          apps.find((app) => app.name.toLowerCase() === wanted) ??
+          apps.find((app) => {
+            const name = app.name.toLowerCase();
+            return name.includes(wanted) || wanted.includes(name);
+          });
+        if (!match) continue;
+        const icon = await invoke<string | null>("get_app_icon", { path: match.path }).catch(() => null);
+        if (icon) next[appName] = icon;
+      }
+      if (alive) setAppIcons(next);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [isPro, notifKnownApps]);
 
   const statusText = (() => {
     if (listenerStatus === "winrt-allowed") return t("notif.status.allowed");
@@ -99,7 +130,13 @@ export function NotificationsTab({
         {notifKnownApps.map((appName, index) => (
           <SettingRow
             key={appName}
-            icon={AppWindow}
+            icon={() =>
+              appIcons[appName] ? (
+                <img className="notif-app-icon" src={appIcons[appName]} alt="" />
+              ) : (
+                <AppWindow size={14} strokeWidth={1.5} />
+              )
+            }
             label={appName}
             divider={index < notifKnownApps.length - 1 || notifMutedApps.length > 0}
           >
