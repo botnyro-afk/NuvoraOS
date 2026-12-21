@@ -38,6 +38,13 @@
 <img src="docs/screenshots/season-tentacle.webp" height="104" alt="NuvoraOS - Ahtapot teması" />
 <img src="docs/screenshots/season-eclipse.webp" height="104" alt="NuvoraOS - Kara Güneş teması" />
 
+<br /><br />
+
+<img src="docs/screenshots/eyes-snow.webp" height="104" alt="Kar ve Buz temasında maskot gözleri" />
+<img src="docs/screenshots/eyes-minecraft.webp" height="104" alt="Piksel Fener temasında göz kırpan maskot" />
+<img src="docs/screenshots/eyes-venom.webp" height="104" alt="Zehirli Sarmaşık temasında maskot gözleri" />
+<img src="docs/screenshots/greeting-autumn.webp" height="104" alt="Sonbahar Deluxe çelengiyle açılış selamı" />
+
 </div>
 
 ## Kurulum
