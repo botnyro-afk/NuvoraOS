@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, Heart, Scale, ShieldCheck, FileCode2 } from "lucide-react";
+import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, Heart, Scale, ShieldCheck } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingRow } from "./SettingRow";
 import { useT } from "../i18n";
@@ -240,11 +240,6 @@ export function AboutTab({
           icon={ShieldCheck}
           label={t("about.legal.privacy")}
           desc={t("about.legal.privacy.desc")}
-        />
-        <SettingRow
-          icon={FileCode2}
-          label={t("about.legal.source")}
-          desc={t("about.legal.source.desc")}
         />
       </div>
 
