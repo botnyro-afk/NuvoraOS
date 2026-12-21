@@ -45,6 +45,17 @@
 <img src="docs/screenshots/eyes-venom.webp" height="104" alt="Zehirli Sarmaşık temasında maskot gözleri" />
 <img src="docs/screenshots/greeting-autumn.webp" height="104" alt="Sonbahar Deluxe çelengiyle açılış selamı" />
 
+<br /><br />
+
+<img src="docs/screenshots/season-bordeaux-cc.webp" width="560" alt="Kan (Bordeaux) Kontrol Merkezi" />
+<p><em>Kan (Bordeaux) Kontrol Merkezi - kızıl damlalar ve kuzgun peti, canlı panelin etrafında.</em></p>
+
+<img src="docs/screenshots/control-center.webp" width="560" alt="Kontrol Merkezi" />
+<p><em>Kontrol Merkezi - Wi-Fi, Bluetooth, ses ve ışık tek yerde, düzenini kendin seçersin.</em></p>
+
+<img src="docs/screenshots/music-lyrics.webp" width="400" alt="Müzik çalar ve senkron sözler" />
+<img src="docs/screenshots/music-christmas.webp" width="400" alt="Yılbaşı temasında müzik çalar" />
+
 </div>
 
 ## Kurulum
