@@ -17,7 +17,6 @@ import {
   type SeasonEffect,
 } from "../season";
 import {
-  CUSTOMER_PORTAL_URL,
   isPremiumTheme,
   productForBenefit,
   type StoreProduct,
@@ -38,6 +37,10 @@ import {
 } from "../store/entitlements";
 
 const REFRESH_AFTER_MS = 12 * 60 * 60 * 1000;
+
+// Payments are closed for now: licences are created manually until the
+// payment flow is re-enabled. Flip this to true to bring the buy buttons back.
+const PAYMENTS_ENABLED = false;
 
 function ThemeIcon({ theme }: { theme: SeasonEffect }) {
   if (theme === "venom") return <Skull size={19} strokeWidth={1.7} />;
@@ -317,12 +320,12 @@ export function StoreTab() {
           <button
             type="button"
             className={`store-btn primary ${lifetimeOwned ? "is-owned" : ""}`}
-            disabled={lifetimeOwned || !LIFETIME_PRODUCT.checkoutUrl}
+            disabled={lifetimeOwned || !PAYMENTS_ENABLED}
             onClick={() => handleBuy(LIFETIME_PRODUCT)}
           >
             {lifetimeOwned
               ? t("store.owned")
-              : LIFETIME_PRODUCT.checkoutUrl
+              : PAYMENTS_ENABLED
                 ? t("store.hero.buy")
                 : t("store.soon")}
           </button>
@@ -368,12 +371,12 @@ export function StoreTab() {
             <button
               type="button"
               className="store-btn"
-              disabled={petsOwned}
+              disabled={petsOwned || !PAYMENTS_ENABLED}
               onClick={() => handleBuy(PETS_PRODUCT)}
             >
               {petsOwned
                 ? t("store.owned")
-                : PETS_PRODUCT.checkoutUrl
+                : PAYMENTS_ENABLED
                   ? t("store.buy")
                   : t("store.soon")}
             </button>
@@ -428,12 +431,12 @@ export function StoreTab() {
                   <button
                     type="button"
                     className="store-btn"
-                    disabled={owned}
+                    disabled={owned || !PAYMENTS_ENABLED}
                     onClick={() => handleBuy(product)}
                   >
                     {owned
                       ? t("store.owned")
-                      : product.checkoutUrl
+                      : PAYMENTS_ENABLED
                         ? t("store.buy")
                         : t("store.soon")}
                   </button>
@@ -476,13 +479,6 @@ export function StoreTab() {
         {message && <p className={`store-msg ${message.kind}`}>{message.text}</p>}
         <p className="store-key-manage">
           <span>{t("store.key.manageHint")}</span>
-          <button
-            type="button"
-            className="store-legal-link"
-            onClick={() => void openUrl(CUSTOMER_PORTAL_URL).catch(() => {})}
-          >
-            {t("store.key.manage")}
-          </button>
         </p>
       </section>
 
@@ -539,25 +535,9 @@ export function StoreTab() {
       <p className="store-footnote">
         <span>{t("store.footnote")}</span>
         <span className="store-legal-links">
-          <button
-            type="button"
-            className="store-legal-link"
-            onClick={() =>
-              void openUrl("https://github.com/botnyro-afk/NuvoraOS/blob/main/TERMS.md").catch(() => {})
-            }
-          >
-            {t("store.legal.terms")}
-          </button>
+          <span className="store-legal-link">{t("store.legal.terms")}</span>
           <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            className="store-legal-link"
-            onClick={() =>
-              void openUrl("https://github.com/botnyro-afk/NuvoraOS/blob/main/PRIVACY.md").catch(() => {})
-            }
-          >
-            {t("store.legal.privacy")}
-          </button>
+          <span className="store-legal-link">{t("store.legal.privacy")}</span>
         </span>
       </p>
     </div>

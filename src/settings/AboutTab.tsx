@@ -1,12 +1,12 @@
 ﻿import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, HeartHandshake, Scale, ShieldCheck, FileCode2, Users } from "lucide-react";
+import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, Scale, ShieldCheck, FileCode2 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingRow } from "./SettingRow";
 import { useT } from "../i18n";
 import { useNuvoraOSLogo } from "../nuvoraosLogo";
-import { CONTRIBUTORS } from "../contributors";
+import { DiscordIcon } from "../icons/DiscordIcon";
 
 interface AboutTabProps {
   appVersion: string;
@@ -220,18 +220,11 @@ export function AboutTab({
         </div>
         <div className="about-support-actions">
           <button
-            className="about-support-btn about-support-btn--sponsor"
-            onClick={() => void openUrl("https://github.com/sponsors/fruyorsan").catch(() => {})}
+            className="about-support-btn about-support-btn--discord"
+            onClick={() => void openUrl("https://discord.gg/2Qau7MQhBD").catch(() => {})}
           >
-            <HeartHandshake size={13} aria-hidden />
-            {t("about.support.sponsorCta")}
-          </button>
-          <button
-            className="about-support-btn"
-            onClick={() => void openUrl("https://buymeacoffee.com/fruyorsan").catch(() => {})}
-          >
-            <Coffee size={13} aria-hidden />
-            {t("about.support.cta")}
+            <DiscordIcon size={13} />
+            Discord
           </button>
         </div>
       </div>
@@ -242,28 +235,16 @@ export function AboutTab({
           icon={Scale}
           label={t("about.legal.terms")}
           desc={t("about.legal.terms.desc")}
-          action
-          onClick={() =>
-            void openUrl("https://github.com/botnyro-afk/NuvoraOS/blob/main/TERMS.md").catch(() => {})
-          }
         />
         <SettingRow
           icon={ShieldCheck}
           label={t("about.legal.privacy")}
           desc={t("about.legal.privacy.desc")}
-          action
-          onClick={() =>
-            void openUrl("https://github.com/botnyro-afk/NuvoraOS/blob/main/PRIVACY.md").catch(() => {})
-          }
         />
         <SettingRow
           icon={FileCode2}
           label={t("about.legal.source")}
           desc={t("about.legal.source.desc")}
-          action
-          onClick={() =>
-            void openUrl("https://github.com/botnyro-afk/NuvoraOS").catch(() => {})
-          }
         />
       </div>
 
@@ -341,21 +322,6 @@ export function AboutTab({
             <span className="slider"></span>
           </label>
         </SettingRow>
-      </div>
-
-      <div className="setting-group-label setting-group-label--spaced">{t("about.credits.group")}</div>
-      <div className="setting-group">
-        {CONTRIBUTORS.map((person, index) => (
-          <SettingRow
-            key={person.github}
-            icon={Users}
-            label={person.name}
-            desc={t(person.roleKey)}
-            action
-            divider={index < CONTRIBUTORS.length - 1}
-            onClick={() => void openUrl(person.github).catch(() => {})}
-          />
-        ))}
       </div>
 
       <div className="setting-group-label setting-group-label--spaced">
