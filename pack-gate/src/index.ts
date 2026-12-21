@@ -236,7 +236,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
     if (path === "/health") {
-      return json({ ok: true, service: "nuvoraos-pack-gate" });
+      return json({ ok: true, service: "nuvoraos-server" });
     }
 
     if (path === "/") {

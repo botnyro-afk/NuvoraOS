@@ -7,7 +7,7 @@ import type { SeasonEffect } from "../season";
  * and talking to the licence server. Leave empty or override via localStorage
  * (`nuvoraos-pack-server-url`) before publishing your Worker endpoint.
  */
-export const DEFAULT_PACK_SERVER_URL = "https://nuvoraos-packs-worker.furknn-jpg.workers.dev";
+export const DEFAULT_PACK_SERVER_URL = "https://nuvoraos-server.botnyro.workers.dev";
 
 export function getPackServerUrl(): string {
   try {
