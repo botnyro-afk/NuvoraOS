@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, Scale, ShieldCheck, FileCode2 } from "lucide-react";
+import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, Heart, Scale, ShieldCheck, FileCode2 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingRow } from "./SettingRow";
 import { useT } from "../i18n";
@@ -340,7 +340,11 @@ export function AboutTab({
       </div>
 
       <div className="about-footer">
-        <p>{t("about.footer")}</p>
+        <p className="about-footer-love">
+          <span>{t("about.footer")}</span>
+          <Heart size={10} className="about-footer-heart" aria-hidden />
+          <span className="about-footer-maker">ulakxtr</span>
+        </p>
       </div>
     </div>
   );

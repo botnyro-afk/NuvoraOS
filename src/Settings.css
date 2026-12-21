@@ -1102,13 +1102,52 @@ input:checked + .slider:before {
 .about-footer {
   text-align: center;
   margin-top: 36px;
-  opacity: 0.6;
 }
 
-.about-footer p {
-  font-size: 10px;
-  color: var(--text-muted);
+.about-footer-love {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.about-footer-heart {
+  color: #ff6b8b;
+  animation: about-heartbeat 2.4s ease-in-out infinite;
+}
+
+.about-footer-maker {
+  font-weight: 700;
+  background: linear-gradient(90deg, #b39dff, #8b7bff 45%, #ff8fb3);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes about-heartbeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.22);
+  }
+  24% {
+    transform: scale(1);
+  }
+  36% {
+    transform: scale(1.14);
+  }
+  48% {
+    transform: scale(1);
+  }
 }
 
 /* One warm line between the version and the setting groups: NuvoraOS is free, and
