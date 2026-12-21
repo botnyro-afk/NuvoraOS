@@ -1,6 +1,6 @@
 [package]
 name = "nuvoraos-installer"
-version = "1.20.34"
+version = "1.0.4"
 description = "NuvoraOS installer"
 authors = ["fruyorsan"]
 edition = "2021"

@@ -1692,8 +1692,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "kiro-installer"
-version = "1.20.34"
+name = "nuvoraos-installer"
+version = "1.0.4"
 dependencies = [
  "serde",
  "serde_json",

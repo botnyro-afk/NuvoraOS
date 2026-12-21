@@ -1,6 +1,6 @@
 [package]
 name = "nuvoraos"
-version = "1.20.34"
+version = "1.0.4"
 description = ""
 authors = ["fruyorsan"]
 edition = "2021"
