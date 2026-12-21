@@ -12,6 +12,7 @@
     "bump": "bun scripts/bump-version.mjs",
     "winget": "bun scripts/winget-manifest.mjs",
     "license": "node scripts/license-admin.mjs",
+    "license:ui": "node scripts/license-admin-ui.mjs",
     "clean:rust": "bun scripts/clean-rust-cache.mjs"
   },
   "dependencies": {

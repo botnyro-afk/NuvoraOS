@@ -79,7 +79,16 @@ in the app with the `nuvoraos-pack-server-url` localStorage key).
 
 ## Creating a licence after a sale
 
-With `NUVORAOS_SERVER_URL` and `NUVORAOS_ADMIN_TOKEN` in the environment:
+The easiest way is the local admin panel:
+
+```bash
+npm run license:ui     # then open http://127.0.0.1:8848
+```
+
+It binds to this machine only, and the admin token never reaches the browser.
+
+With `NUVORAOS_SERVER_URL` and `NUVORAOS_ADMIN_TOKEN` in the environment, the
+CLI does the same thing:
 
 ```bash
 node scripts/license-admin.mjs create --product lifetime --count 1 --note "Shopier #12345"

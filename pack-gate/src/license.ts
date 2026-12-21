@@ -240,6 +240,18 @@ async function readJson(request: Request): Promise<any> {
   }
 }
 
+/**
+ * Admin actions can address a licence either by its full key (the CLI) or by
+ * its id (the admin panel, which never sees full keys).
+ */
+async function licenseFromRequest(env: any, body: any, url: URL): Promise<LicenseRow | null> {
+  const id = String(body?.id ?? url.searchParams.get("id") ?? "").trim();
+  if (id) {
+    return await env.DB.prepare("SELECT * FROM licenses WHERE id = ?1").bind(id).first<LicenseRow>();
+  }
+  return await findLicense(env, normalizeKey(body?.key ?? url.searchParams.get("key")));
+}
+
 async function adminRoutes(request: Request, env: any, path: string, url: URL): Promise<Response> {
   if (!adminAuthorised(request, env.ADMIN_TOKEN)) {
     return fail("unauthorised", 401, "Admin token required.");
@@ -281,7 +293,7 @@ async function adminRoutes(request: Request, env: any, path: string, url: URL): 
 
   if (path === "/v1/admin/licenses/revoke" || path === "/v1/admin/licenses/unrevoke") {
     const body = (await readJson(request)) ?? {};
-    const license = await findLicense(env, normalizeKey(body.key));
+    const license = await licenseFromRequest(env, body, url);
     if (!license) return fail("not_found", 404, "No such licence.");
     const revoked = path.endsWith("revoke") && !path.endsWith("unrevoke") ? 1 : 0;
     await env.DB.prepare("UPDATE licenses SET revoked = ?1 WHERE id = ?2").bind(revoked, license.id).run();
@@ -290,14 +302,14 @@ async function adminRoutes(request: Request, env: any, path: string, url: URL): 
 
   if (path === "/v1/admin/licenses/reset" && request.method === "POST") {
     const body = (await readJson(request)) ?? {};
-    const license = await findLicense(env, normalizeKey(body.key));
+    const license = await licenseFromRequest(env, body, url);
     if (!license) return fail("not_found", 404, "No such licence.");
     const result = await env.DB.prepare("DELETE FROM activations WHERE license_id = ?1").bind(license.id).run();
     return json({ ok: true, removed: result.meta?.changes ?? 0 });
   }
 
   if (path === "/v1/admin/licenses/activations" && request.method === "GET") {
-    const license = await findLicense(env, normalizeKey(url.searchParams.get("key")));
+    const license = await licenseFromRequest(env, {}, url);
     if (!license) return fail("not_found", 404, "No such licence.");
     const rows = await env.DB.prepare(
       "SELECT id, device_id, label, created_at, last_seen FROM activations WHERE license_id = ?1 ORDER BY created_at"
