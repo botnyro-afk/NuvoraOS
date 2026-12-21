@@ -1,8 +1,8 @@
 [package]
 name = "nuvoraos-installer"
-version = "1.0.3"
+version = "1.20.34"
 description = "NuvoraOS installer"
-authors = ["botnyro-afk"]
+authors = ["fruyorsan"]
 edition = "2021"
 license = "GPL-3.0-only"
 
@@ -29,7 +29,3 @@ windows = { version = "0.61", features = [
 ] }
 window-vibrancy = "0.7.1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
-
-[features]
-default = ["custom-protocol"]
-custom-protocol = ["tauri/custom-protocol"]

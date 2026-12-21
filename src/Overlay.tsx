@@ -1,8 +1,8 @@
-import './platform';
-import { StrictMode, useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
+﻿import { StrictMode, useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { listen, emit } from "@tauri-apps/api/event";
+import { hydrateStorageFromSettings } from "./storage";
 import { invoke } from "@tauri-apps/api/core";
 import { useSettingsSync } from "./hooks/useSettingsSync";
 import { useTrailingThrottle } from "./hooks/useTrailingThrottle";
@@ -16,8 +16,10 @@ import "./surfaces.css";
 import { SurfaceShape } from "./components/SurfaceShape";
 import { initTheme } from "./theme";
 import { setVisibleInterval } from "./hooks/visibleInterval";
+import { initPerfMode, isGameCompatActive } from "./perfMode";
+import { useNuvoraOSLogo } from "./nuvoraosLogo";
 
-// ─── App Volume Mixer ───────────────────────────────────────────────────────
+// â”€â”€â”€ App Volume Mixer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface AudioSession {
   pid: number;
@@ -83,14 +85,22 @@ function MixerTile({
     };
   }, [percentage]);
 
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = null;
+  }, []);
+
   const volumeFromY = (clientY: number) => {
     if (!barRef.current) return;
     const rect = barRef.current.getBoundingClientRect();
+    if (rect.height <= 0) return;
     const relativeY = rect.bottom - clientY;
     onVolumeChange(session.pid, Math.max(0, Math.min(1, relativeY / rect.height)));
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    dragCleanupRef.current?.();
     draggingRef.current = session.pid;
     volumeFromY(e.clientY);
     const handleMouseMove = (moveE: MouseEvent) => volumeFromY(moveE.clientY);
@@ -98,7 +108,9 @@ function MixerTile({
       draggingRef.current = null;
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseup", handleMouseUp);
+      dragCleanupRef.current = null;
     };
+    dragCleanupRef.current = handleMouseUp;
     document.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("mouseup", handleMouseUp);
   };
@@ -111,7 +123,7 @@ function MixerTile({
         onMouseDown={handleMouseDown}
         onTouchStart={(e) => volumeFromY(e.touches[0].clientY)}
         onWheel={(e) => {
-          if (localStorage.getItem("nectar-notch-scroll-volume") !== "true") return;
+          if (localStorage.getItem("nuvoraos-notch-scroll-volume") !== "true") return;
           e.stopPropagation();
           const change = e.deltaY < 0 ? 0.02 : -0.02;
           const newVol = Math.max(0, Math.min(1, Math.round((session.volume + change) * 100) / 100));
@@ -147,7 +159,7 @@ function MixerTile({
   );
 }
 
-// ─── Volume Notch ───────────────────────────────────────────────────────────
+// â”€â”€â”€ Volume Notch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 // Mixer panel size. The card grows with the app count (one column each) up to a max.
 // MIXER_PANEL_PADDING must match the padding on .volume-mixer-list.
@@ -254,7 +266,7 @@ function VolumeNotch({
         lastKnownSessions = list;
         setSessions((prev) => {
           const prevByPid = new Map(prev.map((s) => [s.pid, s]));
-          return list.map((session) => {
+          const next = list.map((session) => {
             if (draggingRef.current === session.pid) {
               const local = prevByPid.get(session.pid);
               if (local) {
@@ -263,6 +275,13 @@ function VolumeNotch({
             }
             return session;
           });
+          // The list is polled every 2s; keeping the same array when nothing changed
+          // stops the whole mixer re-rendering while it sits idle.
+          const same = prev.length === next.length && prev.every((s, i) => {
+            const n = next[i];
+            return s.pid === n.pid && s.volume === n.volume && s.is_muted === n.is_muted && s.name === n.name;
+          });
+          return same ? prev : next;
         });
         setSessionsLoaded(true);
         setSessionsError(false);
@@ -396,9 +415,16 @@ function VolumeNotch({
     [sessions]
   );
 
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = null;
+  }, []);
+
   const handleBarInteraction = (e: React.MouseEvent | React.TouchEvent) => {
     if (!barRef.current) return;
     const rect = barRef.current.getBoundingClientRect();
+    if (rect.height <= 0) return;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
     const relativeY = rect.bottom - clientY;
     const newVolume = Math.max(0, Math.min(1, relativeY / rect.height));
@@ -406,10 +432,12 @@ function VolumeNotch({
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    dragCleanupRef.current?.();
     handleBarInteraction(e);
     const handleMouseMove = (moveE: MouseEvent) => {
       if (!barRef.current) return;
       const rect = barRef.current.getBoundingClientRect();
+      if (rect.height <= 0) return;
       const relativeY = rect.bottom - moveE.clientY;
       const newVolume = Math.max(0, Math.min(1, relativeY / rect.height));
       onVolumeChange(newVolume);
@@ -417,7 +445,9 @@ function VolumeNotch({
     const handleMouseUp = () => {
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseup", handleMouseUp);
+      dragCleanupRef.current = null;
     };
+    dragCleanupRef.current = handleMouseUp;
     document.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("mouseup", handleMouseUp);
   };
@@ -459,7 +489,7 @@ function VolumeNotch({
         <motion.div
           className="volume-notch-content-group"
           onWheel={(e) => {
-            if (localStorage.getItem("nectar-notch-scroll-volume") !== "true") return;
+            if (localStorage.getItem("nuvoraos-notch-scroll-volume") !== "true") return;
             onVolumeChange(Math.min(1, Math.max(0, Math.round((volume + (e.deltaY < 0 ? 0.02 : -0.02)) * 100) / 100)));
           }}
           initial={{ opacity: 0, x: -10 * dir }}
@@ -604,7 +634,7 @@ function VolumeNotch({
   );
 }
 
-// ─── Brightness Notch ───────────────────────────────────────────────────────
+// â”€â”€â”€ Brightness Notch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const SunIcon = ({ brightness }: { brightness: number }) => (
   <motion.div
@@ -629,10 +659,16 @@ function BrightnessNotch({
   side: Side;
 }) {
   const barRef = useRef<HTMLDivElement>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = null;
+  }, []);
 
   const handleBarInteraction = (e: React.MouseEvent | React.TouchEvent) => {
     if (!barRef.current) return;
     const rect = barRef.current.getBoundingClientRect();
+    if (rect.height <= 0) return;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
     const relativeY = rect.bottom - clientY;
     const newBrightness = Math.max(0, Math.min(100, (relativeY / rect.height) * 100));
@@ -640,10 +676,12 @@ function BrightnessNotch({
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    dragCleanupRef.current?.();
     handleBarInteraction(e);
     const handleMouseMove = (moveE: MouseEvent) => {
       if (!barRef.current) return;
       const rect = barRef.current.getBoundingClientRect();
+      if (rect.height <= 0) return;
       const relativeY = rect.bottom - moveE.clientY;
       const newBrightness = Math.max(0, Math.min(100, (relativeY / rect.height) * 100));
       onBrightnessChange(newBrightness);
@@ -651,7 +689,9 @@ function BrightnessNotch({
     const handleMouseUp = () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
+      dragCleanupRef.current = null;
     };
+    dragCleanupRef.current = handleMouseUp;
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
   };
@@ -670,7 +710,7 @@ function BrightnessNotch({
         <motion.div
           className="brightness-notch-content-group"
           onWheel={(e) => {
-            if (localStorage.getItem("nectar-notch-scroll-volume") !== "true") return;
+            if (localStorage.getItem("nuvoraos-notch-scroll-volume") !== "true") return;
             onBrightnessChange(Math.min(100, Math.max(0, Math.round(brightness + (e.deltaY < 0 ? 2 : -2)))));
           }}
           initial={{ opacity: 0, x: side === "right" ? 10 : -10 }}
@@ -695,16 +735,60 @@ function BrightnessNotch({
   );
 }
 
-// ─── Main Overlay Component ─────────────────────────────────────────────────
+// â”€â”€â”€ Main Overlay Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+const PERF_NOTICE_SEEN_KEY = "nuvoraos-perf-notice-seen-at";
+const PERF_NOTICE_COOLDOWN_MS = 30 * 60 * 1000;
+
+function shouldShowPerfNotice() {
+  try {
+    const last = Number(localStorage.getItem(PERF_NOTICE_SEEN_KEY));
+    return !Number.isFinite(last) || last <= 0 || Date.now() - last > PERF_NOTICE_COOLDOWN_MS;
+  } catch {
+    return true;
+  }
+}
+
+function markPerfNoticeShown() {
+  try {
+    localStorage.setItem(PERF_NOTICE_SEEN_KEY, String(Date.now()));
+  } catch {}
+}
 
 function OverlayApp() {
   const t = useT();
+  // Splash and update screens use the same picture as the dock, so a custom
+  // logo never flashes the bundled one first.
+  const nuvoraosLogo = useNuvoraOSLogo();
   useEffect(() => {
     return initTheme();
   }, []);
 
   type Mode = 'idle' | 'volume' | 'brightness' | 'splash' | 'updating';
   const [mode, setMode] = useState<Mode>('idle');
+  // Game boost notice: a fullscreen game just took over, so the notch/dock are
+  // hidden at the OS level and this full-screen overlay is the only surface a
+  // player can still see. It is drawn without backdrop blur on purpose: a
+  // blurred layer would re-read the game frame every tick.
+  const [perfNotice, setPerfNotice] = useState(false);
+  const perfNoticeTimerRef = useRef<any>(null);
+  // A game that is alt-tabbed out of and back into re-engages performance mode
+  // every time, so this banner used to flash on every single alt-tab. It is
+  // informational, not an alert: once per app run (with a persisted cooldown
+  // for quick restarts) is plenty.
+  const perfNoticeShownRef = useRef(false);
+  // True only while this banner is the reason the overlay window is up.
+  const perfWindowShownRef = useRef(false);
+  // The banner is drawn inside this window, and this window sits hidden while
+  // nothing is on screen. A game boost notice therefore has to bring the window
+  // up by itself and take it away again when the banner is done — otherwise it
+  // renders into an invisible window and the player never sees it.
+  const modeRef = useRef<Mode>('idle');
+  modeRef.current = mode;
+  const hidePerfWindowRef = useRef<any>(null);
+  // Read inside the window-visibility effect without re-running it.
+  const perfNoticeRef = useRef(false);
+  perfNoticeRef.current = perfNotice;
   const [updateStatus, setUpdateStatus] = useState<string>('checking');
   const [updateProgress, setUpdateProgress] = useState(0);
 
@@ -712,18 +796,21 @@ function OverlayApp() {
   const [volume, setVolume] = useState(0.5);
   const [isMuted, setIsMuted] = useState(false);
   const [mixerExpanded, setMixerExpanded] = useState(false);
-  const [volumeOverlayEnabled, setVolumeOverlayEnabled] = useState(() => localStorage.getItem("nectar-volume-overlay-enabled") !== "false");
-  const [volumeEdgeEnabled, setVolumeEdgeEnabled] = useState(() => localStorage.getItem("nectar-volume-edge-enabled") !== "false");
+  const [volumeOverlayEnabled, setVolumeOverlayEnabled] = useState(() => localStorage.getItem("nuvoraos-volume-overlay-enabled") !== "false");
+  const [volumeEdgeEnabled, setVolumeEdgeEnabled] = useState(() => localStorage.getItem("nuvoraos-volume-edge-enabled") !== "false");
 
   // Brightness state
   const [brightness, setBrightness] = useState(50);
-  const [volumeSide, setVolumeSide] = useState<Side>(() => asSide(localStorage.getItem("nectar-volume-side"), "left"));
-  const [brightnessSide, setBrightnessSide] = useState<Side>(() => asSide(localStorage.getItem("nectar-brightness-side"), "right"));
-  const [brightnessOverlayEnabled, setBrightnessOverlayEnabled] = useState(() => localStorage.getItem("nectar-brightness-overlay-enabled") !== "false");
-  const [brightnessEdgeEnabled, setBrightnessEdgeEnabled] = useState(() => localStorage.getItem("nectar-brightness-edge-enabled") !== "false");
+  const [volumeSide, setVolumeSide] = useState<Side>(() => asSide(localStorage.getItem("nuvoraos-volume-side"), "left"));
+  const [brightnessSide, setBrightnessSide] = useState<Side>(() => asSide(localStorage.getItem("nuvoraos-brightness-side"), "right"));
+  const [brightnessOverlayEnabled, setBrightnessOverlayEnabled] = useState(() => localStorage.getItem("nuvoraos-brightness-overlay-enabled") !== "false");
+  const [brightnessEdgeEnabled, setBrightnessEdgeEnabled] = useState(() => localStorage.getItem("nuvoraos-brightness-edge-enabled") !== "false");
 
   // Shared state
-  const [scale, setScale] = useState(() => parseFloat(localStorage.getItem("nectar-scale") || "1.0"));
+  const [scale, setScale] = useState(() => {
+    const n = parseFloat(localStorage.getItem("nuvoraos-scale") || "1.0");
+    return Number.isFinite(n) && n > 0 ? n : 1.0;
+  });
   const timeoutRef = useRef<any>(null);
   const hideWindowTimeoutRef = useRef<any>(null);
   const splashActiveRef = useRef(false);
@@ -747,31 +834,105 @@ function OverlayApp() {
   // Load scale from settings
   useEffect(() => {
     invoke("load_settings").then((settings: any) => {
-      if (settings && settings["nectar-notch-scroll-volume"] !== undefined) {
-        localStorage.setItem("nectar-notch-scroll-volume", String(settings["nectar-notch-scroll-volume"]));
+      hydrateStorageFromSettings(settings);
+      if (settings && settings["nuvoraos-notch-scroll-volume"] !== undefined) {
+        localStorage.setItem("nuvoraos-notch-scroll-volume", String(settings["nuvoraos-notch-scroll-volume"]));
       }
-      if (settings && settings["nectar-scale"] !== undefined) {
-        setScale(parseFloat(settings["nectar-scale"]));
+      if (settings && settings["nuvoraos-scale"] !== undefined) {
+        // parseFloat("") is NaN and an empty field would blank the overlay.
+        const parsedScale = parseFloat(String(settings["nuvoraos-scale"]));
+        if (Number.isFinite(parsedScale) && parsedScale > 0) setScale(parsedScale);
       }
-      if (settings && settings["nectar-brightness-overlay-enabled"] !== undefined) {
-        setBrightnessOverlayEnabled(String(settings["nectar-brightness-overlay-enabled"]) !== "false");
+      if (settings && settings["nuvoraos-brightness-overlay-enabled"] !== undefined) {
+        // settings.json may store a boolean (imported profile, older build);
+        // `=== "true"` turned a real `true` into "off".
+        setBrightnessOverlayEnabled(settings["nuvoraos-brightness-overlay-enabled"] !== false && settings["nuvoraos-brightness-overlay-enabled"] !== "false");
       }
-      if (settings && settings["nectar-brightness-edge-enabled"] !== undefined) {
-        setBrightnessEdgeEnabled(String(settings["nectar-brightness-edge-enabled"]) !== "false");
-      }
-      if (settings && settings["nectar-volume-side"] !== undefined) setVolumeSide(asSide(String(settings["nectar-volume-side"]), "left"));
-      if (settings && settings["nectar-brightness-side"] !== undefined) setBrightnessSide(asSide(String(settings["nectar-brightness-side"]), "right"));
-      if (settings && settings["nectar-volume-overlay-enabled"] !== undefined) {
-        setVolumeOverlayEnabled(String(settings["nectar-volume-overlay-enabled"]) !== "false");
-      }
-      if (settings && settings["nectar-volume-edge-enabled"] !== undefined) {
-        setVolumeEdgeEnabled(String(settings["nectar-volume-edge-enabled"]) !== "false");
+      if (settings && settings["nuvoraos-volume-side"] !== undefined) setVolumeSide(asSide(String(settings["nuvoraos-volume-side"]), "left"));
+      if (settings && settings["nuvoraos-brightness-side"] !== undefined) setBrightnessSide(asSide(String(settings["nuvoraos-brightness-side"]), "right"));
+      if (settings && settings["nuvoraos-volume-overlay-enabled"] !== undefined) {
+        setVolumeOverlayEnabled(settings["nuvoraos-volume-overlay-enabled"] !== false && settings["nuvoraos-volume-overlay-enabled"] !== "false");
       }
     }).catch(console.error);
   }, []);
 
   useEffect(() => {
     invoke<number>("get_brightness").then((value) => setBrightness(value)).catch(() => {});
+  }, []);
+
+  // Game boost banner. `perf-mode` only fires when the automatic performance
+  // mode engages, which is gated on a real game going fullscreen (video and
+  // browsers never trigger it), so the banner cannot appear while watching a
+  // movie or browsing. It shows once on engage and disappears after a moment.
+  useEffect(() => {
+    let alive = true;
+
+    // Show/hide this window around the banner. `sync_overlay_position` first, or
+    // the window can pop up at a stale spot on a multi-monitor setup.
+    const showPerfWindow = async () => {
+      try {
+        // Never draw over a fullscreen game: anti-cheat systems treat
+        // always-on-top overlay windows over a game as suspicious.
+        if (isGameCompatActive()) return;
+        if (hidePerfWindowRef.current) {
+          clearTimeout(hidePerfWindowRef.current);
+          hidePerfWindowRef.current = null;
+        }
+        const appWindow = getCurrentWebviewWindow();
+        await invoke('sync_overlay_position');
+        if (!alive || !perfNoticeRef.current || isGameCompatActive()) return;
+        await appWindow.show();
+      } catch (e) {
+        console.error("Perf notice window error:", e);
+      }
+    };
+
+    const hidePerfWindow = () => {
+      if (hidePerfWindowRef.current) clearTimeout(hidePerfWindowRef.current);
+      hidePerfWindowRef.current = setTimeout(() => {
+        // The volume/brightness card may have taken the window over meanwhile.
+        if (modeRef.current !== 'idle') return;
+        getCurrentWebviewWindow().hide().catch(() => {});
+      }, 600);
+    };
+
+    const unlisten = listen<boolean>("perf-mode", (event) => {
+      if (!alive) return;
+      // The game-boost banner stays hidden while the game is running; showing
+      // it would put our overlay window on top of the game.
+      if (event.payload && isGameCompatActive()) return;
+      if (!event.payload) {
+        setPerfNotice(false);
+        if (perfNoticeTimerRef.current) clearTimeout(perfNoticeTimerRef.current);
+        // Only take the window down if this banner was what brought it up;
+        // otherwise a perf-mode toggle could hide a window we never showed.
+        if (perfWindowShownRef.current) {
+          perfWindowShownRef.current = false;
+          hidePerfWindow();
+        }
+        return;
+      }
+      // Already on screen, or already shown recently: don't re-announce it.
+      if (perfNoticeRef.current || perfNoticeShownRef.current) return;
+      if (!shouldShowPerfNotice()) return;
+      perfNoticeShownRef.current = true;
+      perfWindowShownRef.current = true;
+      markPerfNoticeShown();
+      setPerfNotice(true);
+      void showPerfWindow();
+      if (perfNoticeTimerRef.current) clearTimeout(perfNoticeTimerRef.current);
+      perfNoticeTimerRef.current = setTimeout(() => {
+        setPerfNotice(false);
+        perfWindowShownRef.current = false;
+        hidePerfWindow();
+      }, 5200);
+    });
+    return () => {
+      alive = false;
+      unlisten.then((off) => off()).catch(() => {});
+      if (perfNoticeTimerRef.current) clearTimeout(perfNoticeTimerRef.current);
+      if (hidePerfWindowRef.current) clearTimeout(hidePerfWindowRef.current);
+    };
   }, []);
 
   // Seed the HUD with the live volume, the worker's first event fires before we can listen.
@@ -784,7 +945,7 @@ function OverlayApp() {
       .catch(() => {});
   }, []);
 
-  // ── Splash Detection ──
+  // â”€â”€ Splash Detection â”€â”€
   useEffect(() => {
     const showSplash = async () => {
       splashActiveRef.current = true;
@@ -799,13 +960,13 @@ function OverlayApp() {
     setTimeout(() => onSplashCompleteRef.current(), 5500);
 
     showSplash();
-    getVersion().then((v) => localStorage.setItem("nectar-app-version", v)).catch(() => {});
+    getVersion().then((v) => localStorage.setItem("nuvoraos-app-version", v)).catch(() => {});
   }, []);
 
   const onSplashComplete = useCallback(() => {
     if (splashDoneRef.current) return;
     splashDoneRef.current = true;
-    localStorage.setItem("nectar-first-run", "done");
+    localStorage.setItem("nuvoraos-first-run", "done");
     setTimeout(() => {
       splashActiveRef.current = false;
       splashPlayingRef.current = false;
@@ -820,13 +981,13 @@ function OverlayApp() {
   }, []);
   onSplashCompleteRef.current = onSplashComplete;
 
-  // ── Event Listeners ──
+  // â”€â”€ Event Listeners â”€â”€
   useEffect(() => {
     const preventContext = (e: MouseEvent) => e.preventDefault();
     document.addEventListener('contextmenu', preventContext);
 
     const volPromise = listen("volume-change", (event: any) => {
-      if (splashActiveRef.current || !volumeOverlayEnabled) return;
+      if (splashActiveRef.current || !volumeOverlayEnabled || isGameCompatActive()) return;
       invoke("hide_native_osd");
       const { volume: newVolume, is_muted } = event.payload;
       setVolume(newVolume);
@@ -836,18 +997,18 @@ function OverlayApp() {
     });
 
     const volEdgePromise = listen<boolean>("volume-edge-hover", (event) => {
-      if (splashActiveRef.current || !volumeOverlayEnabled || !volumeEdgeEnabled) return;
+      if (splashActiveRef.current || !volumeOverlayEnabled || !volumeEdgeEnabled || isGameCompatActive()) return;
       if (event.payload) {
         setMode('volume');
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
       } else {
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        timeoutRef.current = setTimeout(() => setMode('idle'), mixerExpandedRef.current ? 700 : 1500);
+        timeoutRef.current = setTimeout(() => setMode('idle'), mixerExpandedRef.current ? 700 : 900);
       }
     });
 
     const brightPromise = listen("brightness-change", (event: any) => {
-      if (splashActiveRef.current || !brightnessOverlayEnabled) return;
+      if (splashActiveRef.current || !brightnessOverlayEnabled || isGameCompatActive()) return;
       invoke("hide_native_osd");
       const { brightness: newBrightness } = event.payload;
       setBrightness(newBrightness);
@@ -856,14 +1017,14 @@ function OverlayApp() {
     });
 
     const brightEdgePromise = listen<boolean>("brightness-edge-hover", (event) => {
-      if (splashActiveRef.current || !brightnessOverlayEnabled || !brightnessEdgeEnabled) return;
+      if (splashActiveRef.current || !brightnessOverlayEnabled || !brightnessEdgeEnabled || isGameCompatActive()) return;
       if (event.payload) {
         invoke<number>("get_brightness").then((value) => setBrightness(value)).catch(() => {});
         setMode('brightness');
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
       } else {
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        timeoutRef.current = setTimeout(() => setMode('idle'), 1500);
+        timeoutRef.current = setTimeout(() => setMode('idle'), 900);
       }
     });
 
@@ -913,13 +1074,16 @@ function OverlayApp() {
 
   useSettingsSync(
     {
-      "nectar-volume-overlay-enabled": setVolumeOverlayEnabled,
-      "nectar-volume-edge-enabled": setVolumeEdgeEnabled,
-      "nectar-brightness-overlay-enabled": setBrightnessOverlayEnabled,
-      "nectar-brightness-edge-enabled": setBrightnessEdgeEnabled,
-      "nectar-volume-side": (v: string) => setVolumeSide(asSide(v, "left")),
-      "nectar-brightness-side": (v: string) => setBrightnessSide(asSide(v, "right")),
-      "nectar-scale": setScale,
+      "nuvoraos-volume-overlay-enabled": setVolumeOverlayEnabled,
+      "nuvoraos-volume-edge-enabled": setVolumeEdgeEnabled,
+      "nuvoraos-brightness-overlay-enabled": setBrightnessOverlayEnabled,
+      "nuvoraos-brightness-edge-enabled": setBrightnessEdgeEnabled,
+      "nuvoraos-volume-side": (v: string) => setVolumeSide(asSide(v, "left")),
+      "nuvoraos-brightness-side": (v: string) => setBrightnessSide(asSide(v, "right")),
+      "nuvoraos-scale": (v) => {
+        const n = Number(v);
+        if (Number.isFinite(n) && n > 0) setScale(n);
+      },
     }
   );
 
@@ -946,21 +1110,18 @@ function OverlayApp() {
         }
 
         if (mode === 'idle') {
-          await appWindow.setIgnoreCursorEvents(true).catch(() => {});
-          // Keep the overlay surface warm & transparent while either edge HUD is enabled so
-          // re-showing never wakes a suspended WebView2 swapchain (which causes a white flash).
-          if (!volumeOverlayEnabled && !brightnessOverlayEnabled) {
-            hideWindowTimeoutRef.current = setTimeout(async () => {
-              if (!cancelled) await appWindow.hide();
-            }, 400);
-          }
+          // Wait for exit animation to finish before hiding
+          hideWindowTimeoutRef.current = setTimeout(async () => {
+            // A game boost banner is drawn in this same window: hiding it here
+            // would swallow the notice the player is supposed to see.
+            if (cancelled || perfNoticeRef.current) return;
+            await appWindow.hide();
+          }, 400);
         } else {
+          // Position the window first, then show
           await invoke('sync_overlay_position');
-          const visible = await appWindow.isVisible().catch(() => false);
-          if (!visible && !cancelled) {
-            await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-            if (!cancelled) await appWindow.show();
-          }
+          if (cancelled) return;
+          await appWindow.show();
         }
       } catch (e) {
         console.error("Window management error:", e);
@@ -976,9 +1137,9 @@ function OverlayApp() {
       cancelled = true;
       if (hideWindowTimeoutRef.current) clearTimeout(hideWindowTimeoutRef.current);
     };
-  }, [mode, volumeOverlayEnabled, brightnessOverlayEnabled]);
+  }, [mode]);
 
-  // ── Volume Controls ──
+  // â”€â”€ Volume Controls â”€â”€
   const sendVolume = useTrailingThrottle((newVol: number) => {
     invoke("set_volume", { volume: newVol }).catch(() => {});
   }, 50);
@@ -1017,7 +1178,7 @@ function OverlayApp() {
     }
   }, [mode, mixerExpanded, collapseMixer]);
 
-  // ── Brightness Controls ──
+  // â”€â”€ Brightness Controls â”€â”€
   const sendBrightness = useTrailingThrottle((newBrightness: number) => {
     invoke("set_brightness", { brightness: Math.round(newBrightness) }).catch(() => {});
   }, 50);
@@ -1032,6 +1193,36 @@ function OverlayApp() {
 
   return (
     <div className="overlay-container">
+      {/* Game boost banner â€” no backdrop-filter on purpose: it would force a
+          blur pass over the game frame every tick. */}
+      <AnimatePresence>
+        {perfNotice && mode !== 'updating' && (
+          <motion.div
+            className="perf-notice-wrap"
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="perf-notice">
+              <div className="perf-notice-glow" />
+              <div className="perf-notice-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M13 2 4.5 13.2h5.3L9.6 22 19 10.4h-5.6L13 2Z" />
+                </svg>
+              </div>
+              <div className="perf-notice-copy">
+                <span className="perf-notice-title">{t("perf.notice.title")}</span>
+                <span className="perf-notice-sub">{t("perf.notice.sub")}</span>
+              </div>
+              <span className="perf-notice-live" />
+              {/* Times out in step with the 5.2 s hide timer in the listener. */}
+              <span className="perf-notice-progress" aria-hidden="true" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Splash Screen */}
       <AnimatePresence>
         {mode === 'splash' && (
@@ -1041,27 +1232,20 @@ function OverlayApp() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <motion.div
-              className="splash-glow"
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: [0.6, 1, 1.15, 1.5], opacity: [0, 0.6, 0.4, 0] }}
-              transition={{ duration: 2.6, times: [0, 0.3, 0.7, 1], ease: "easeInOut" }}
-            />
             <motion.img
-              src="/nectar.png"
+              src={nuvoraosLogo}
               className="splash-logo"
               draggable={false}
-              initial={{ scale: 0.82, opacity: 0, y: 10, filter: "blur(14px)" }}
+              initial={{ scale: 0, opacity: 0, rotate: 0 }}
               animate={{
-                scale: [0.82, 1.04, 1, 1, 1.12],
-                opacity: [0, 1, 1, 1, 0],
-                y: [10, 0, 0, 0, -6],
-                filter: ["blur(14px)", "blur(0px)", "blur(0px)", "blur(0px)", "blur(8px)"],
+                scale: [0, 1.1, 1, 1.2, 1, 1, 0.2],
+                opacity: [0, 1, 1, 1, 1, 1, 0],
+                rotate: [0, 0, 0, 0, 0, 540, 1080],
               }}
               transition={{
-                duration: 2.6,
-                times: [0, 0.3, 0.42, 0.75, 1],
-                ease: ["easeOut", "easeInOut", "linear", "easeIn"],
+                duration: 3.2,
+                times: [0, 0.17, 0.3, 0.43, 0.56, 0.78, 1],
+                ease: ["easeOut", "easeInOut", "easeInOut", "easeInOut", "linear", "linear"],
               }}
               onAnimationComplete={onSplashComplete}
             />
@@ -1080,7 +1264,7 @@ function OverlayApp() {
             transition={{ duration: 0.3 }}
           >
             <div className="update-splash-card">
-              <img src="/nectar.png" className="update-splash-logo" alt="NuvoraOS" />
+              <img src={nuvoraosLogo} className="update-splash-logo" alt="NuvoraOS" />
               <p className="update-splash-text">
                 {updateStatus === 'checking' && t("overlay.update.checking")}
                 {updateStatus === 'downloading' && t("overlay.update.downloading", { percent: updateProgress })}
@@ -1133,6 +1317,8 @@ function OverlayApp() {
     </div>
   );
 }
+
+initPerfMode(false);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

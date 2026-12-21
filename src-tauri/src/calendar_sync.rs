@@ -114,7 +114,7 @@ fn write_store(app: &AppHandle, store: &Store) {
 }
 
 fn interval_minutes(app: &AppHandle) -> i64 {
-    crate::utils::get_setting_str(app, "nectar-caldav-interval")
+    crate::utils::get_setting_str(app, "nuvoraos-caldav-interval")
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(DEFAULT_INTERVAL_MIN)
         .max(MIN_INTERVAL_MIN)
@@ -178,13 +178,17 @@ pub fn emit_state(app: &AppHandle) -> CalendarState {
     state
 }
 
+static STORE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn put_source(app: &AppHandle, key: &str, data: SourceData) {
+    let _guard = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = read_store(app);
     store.sources.insert(key.to_string(), data);
     write_store(app, &store);
 }
 
 pub fn drop_source(app: &AppHandle, key: &str) {
+    let _guard = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = read_store(app);
     if store.sources.remove(key).is_some() {
         write_store(app, &store);
@@ -215,32 +219,55 @@ async fn sync(app: &AppHandle, background: bool) -> Result<CalendarState, String
     }
     LAST_ATTEMPT_MS.store(now_ms(), Ordering::Relaxed);
 
-    let mut store = read_store(app);
+    type FetchOutcome = Result<(Vec<CalInfo>, Vec<CalEvent>), String>;
+    let mut fetched_account: Option<FetchOutcome> = None;
+    let initial_store = read_store(app);
 
     if let Some(creds) = creds {
-        let auth_failed = store
+        let auth_failed = initial_store
             .sources
             .get(ACCOUNT_KEY)
             .and_then(|s| s.error.as_deref())
             == Some(crate::caldav::AUTH_ERROR);
         if !(background && auth_failed) {
-            let result = crate::caldav::fetch_all(&creds).await;
-            record(&mut store, ACCOUNT_KEY.to_string(), result);
+            fetched_account = Some(crate::caldav::fetch_all(&creds).await);
         }
     }
 
+    let mut fetched_links: Vec<(String, FetchOutcome)> = Vec::new();
     for link in &links {
         let result = crate::ics::fetch_link(app, link).await.map(|events| (Vec::new(), events));
-        record(&mut store, link_key(&link.id), result);
+        fetched_links.push((link_key(&link.id), result));
     }
 
-    let wanted: Vec<String> = links.iter().map(|l| link_key(&l.id)).collect();
-    store
-        .sources
-        .retain(|key, _| key == ACCOUNT_KEY || wanted.contains(key));
+    // Re-read the latest store and links before writing so concurrent
+    // connect/disconnect/add/remove calls made during network I/O survive.
+    let store = {
+        let _guard = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut store = read_store(app);
+        let live_creds_exist = crate::caldav::stored_credentials(app).is_some();
+        let wanted: Vec<String> = crate::ics::list_links(app)
+            .into_iter()
+            .map(|l| link_key(&l.id))
+            .collect();
+        if let Some(result) = fetched_account {
+            if live_creds_exist {
+                record(&mut store, ACCOUNT_KEY.to_string(), result);
+            }
+        }
+        for (key, result) in fetched_links {
+            if wanted.contains(&key) {
+                record(&mut store, key, result);
+            }
+        }
+        store
+            .sources
+            .retain(|key, _| (key == ACCOUNT_KEY && live_creds_exist) || wanted.contains(key));
+        write_store(app, &store);
+        store
+    };
 
     SYNCING.store(false, Ordering::SeqCst);
-    write_store(app, &store);
     let state = state_from(app, &store);
     let _ = app.emit("caldav-updated", &state);
     Ok(state)

@@ -57,8 +57,6 @@ if ($NotesFile) {
 } else {
     $notes = (git log -1 --pretty=format:"%b" --no-merges | Out-String).Trim()
     if (-not $notes) { $notes = (git log -1 --pretty=format:"%s" --no-merges | Out-String).Trim() }
-    $notes = ($notes -split '\r?\n' | Where-Object { $_ -notmatch '^Co-authored-by:' }) -join "`n"
-    $notes = $notes.Trim()
     $notes = $notes -replace "(?m)^(What's New|Improvements|Changed|Bug Fixes|Other):?\s*$", '### $1'
     git fetch --tags --quiet
     $prev = git tag --sort=-version:refname | Where-Object { $_ -like "v*" -and $_ -ne $tag } | Select-Object -First 1
@@ -67,13 +65,16 @@ if ($NotesFile) {
 Write-Host "`nRelease notes:`n$notes`n"
 
 Invoke-Step "Installing frontend dependencies" { bun install }
-Invoke-Step "Building NuvoraOS release binary" { bun run tauri build --no-bundle }
+Invoke-Step "Building NuvoraOS (NSIS update installer)" { bun run tauri build --bundles nsis }
 
 $exe = Join-Path $root "src-tauri/target/release/nuvoraos.exe"
-if (-not (Test-Path $exe)) { throw "Expected build output not found: $exe" }
+$setup = Join-Path $root "src-tauri/target/release/bundle/nsis/nuvoraos_${Version}_x64-setup.exe"
+foreach ($f in @($exe, $setup, "$setup.sig")) {
+    if (-not (Test-Path $f)) { throw "Expected build output not found: $f" }
+}
 
 Write-Host "`n==> Packaging portable build" -ForegroundColor Cyan
-$portable = "NuvoraOS-$Version-windows-x64-portable.zip"
+$portable = "nuvoraos-$Version-portable-windows-x64.zip"
 Compress-Archive -Path $exe -DestinationPath (Join-Path $out $portable)
 
 Write-Host "`n==> Packaging installer payload" -ForegroundColor Cyan
@@ -83,22 +84,17 @@ Compress-Archive -Path $exe -DestinationPath $payload -Force
 Push-Location installer-app
 try {
     Invoke-Step "Installing installer-app dependencies" { npm install }
-    Invoke-Step "Building custom installer & silent updater" { npm run tauri build -- --no-bundle }
+    Invoke-Step "Building custom installer" { npm run tauri build -- --no-bundle }
 } finally {
     Pop-Location
 }
-$builtInstaller = Join-Path $root "installer-app/src-tauri/target/release/nuvoraos-installer.exe"
 $installerName = "NuvoraOS-Setup-$Version.exe"
-Copy-Item $builtInstaller (Join-Path $out $installerName)
+Copy-Item (Join-Path $root "installer-app/src-tauri/target/release/nuvoraos-installer.exe") (Join-Path $out $installerName)
 
-$setupName = "NuvoraOS_${Version}_x64-updater.exe"
-$updaterOut = Join-Path $out $setupName
-Copy-Item $builtInstaller $updaterOut
-Invoke-Step "Signing updater binary" { bun x tauri signer sign --password "" $updaterOut }
-$sigContent = (Get-Content "$updaterOut.sig" -Raw).Trim()
-if (-not $sigContent) { throw "Updater signature file is empty: $updaterOut.sig" }
+Copy-Item $setup $out
+$setupName = Split-Path $setup -Leaf
 $platform = [ordered]@{
-    signature = $sigContent
+    signature = (Get-Content "$setup.sig" -Raw).Trim()
     url       = "https://github.com/$repo/releases/download/$tag/$setupName"
 }
 $manifest = [ordered]@{

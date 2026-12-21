@@ -1,0 +1,793 @@
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+}
+
+.dw-root {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+/* Base card — honors NuvoraOS's exact theme tokens & surface style classes */
+.dw-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--nuvoraos-bg-expanded, #111319) 90%, rgba(12, 14, 20, 0.85));
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 10px rgba(0, 0, 0, 0.18);
+  color: var(--nuvoraos-text, #f5f7fa);
+  box-sizing: border-box;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  cursor: grab;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.dw-card:active {
+  cursor: grabbing;
+}
+
+.dw-card.is-locked {
+  cursor: default;
+}
+
+.dw-card.is-pinned {
+  border-color: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 55%, var(--nuvoraos-border, rgba(255, 255, 255, 0.14)));
+}
+
+/* ── NuvoraOS Surface Styles (set by initTheme() on <html>) ── */
+:root.style-flat .dw-card {
+  background: var(--nuvoraos-bg-expanded, #12141a);
+  box-shadow: none;
+}
+
+:root.style-frosted .dw-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03)),
+    color-mix(in srgb, var(--nuvoraos-bg-expanded, #161822) 86%, rgba(255, 255, 255, 0.08));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+:root.style-liquid .dw-card {
+  background:
+    radial-gradient(125% 110% at 50% 115%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(255, 255, 255, 0.05) 100%),
+    color-mix(in srgb, var(--nuvoraos-bg-expanded, #11131b) 82%, rgba(15, 18, 28, 0.72));
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root.style-material .dw-card {
+  background: color-mix(in srgb, var(--nuvoraos-bg-expanded, #161a24) 94%, var(--nuvoraos-highlight, #60a5fa) 6%);
+  border-color: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 24%, var(--nuvoraos-border, rgba(255, 255, 255, 0.14)));
+  box-shadow: none;
+}
+
+/* Light mode polish */
+:root.light-mode .dw-card,
+html[data-theme="light"] .dw-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(244, 246, 252, 0.88));
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 10px rgba(15, 23, 42, 0.08);
+  color: #141821;
+}
+
+/* Subtle media album art ambient glow behind card content */
+.dw-media-ambient {
+  position: absolute;
+  inset: -20px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(26px) saturate(1.4);
+  opacity: 0.24;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dw-weather-orb {
+  position: absolute;
+  top: -24px;
+  right: -18px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--nuvoraos-highlight, #fbbf24) 24%, transparent), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dw-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Hover-only micro toolbar (3 uncluttered icons: Lock / Pin / Close) */
+.dw-actions {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  transform: translateY(-2px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 10;
+}
+
+.dw-card:hover .dw-actions,
+.dw-card:focus-within .dw-actions,
+.dw-actions.always-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.dw-icon-btn {
+  width: 21px;
+  height: 21px;
+  border-radius: 7px;
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--nuvoraos-bg-expanded, rgba(16, 18, 24, 0.94)) 88%, transparent);
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.72));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.dw-icon-btn:hover {
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 16%, transparent);
+  color: var(--nuvoraos-text, #fff);
+}
+
+.dw-icon-btn.active {
+  background: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 24%, transparent);
+  border-color: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 58%, transparent);
+  color: var(--nuvoraos-highlight, #93c5fd);
+}
+
+.dw-icon-btn.is-lock-on {
+  background: color-mix(in srgb, #fbbf24 22%, transparent);
+  border-color: color-mix(in srgb, #fbbf24 55%, transparent);
+  color: #fbbf24;
+}
+
+.dw-icon-btn.danger:hover {
+  background: color-mix(in srgb, #ff453a 24%, transparent);
+  border-color: color-mix(in srgb, #ff453a 48%, transparent);
+  color: #ff6b61;
+}
+
+.dw-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.56));
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 68px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- CLOCK --- */
+.dw-clock-time {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.dw-clock-colon {
+  animation: dw-blink-colon 1s steps(1, end) infinite;
+}
+
+@keyframes dw-blink-colon {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0.42; }
+}
+
+.dw-clock-sec {
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.52;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-clock-ampm {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.58;
+  margin-left: 2px;
+}
+
+.dw-clock-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dw-clock-date {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.68));
+  text-transform: capitalize;
+}
+
+/* --- WEATHER --- */
+.dw-weather-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dw-weather-temp {
+  font-size: 37px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-weather-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 7%, transparent);
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nuvoraos-highlight, #fbbf24);
+  flex-shrink: 0;
+}
+
+.dw-weather-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.66));
+}
+
+.dw-weather-city {
+  font-weight: 600;
+  color: var(--nuvoraos-text, #fff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dw-weather-cond {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.78;
+}
+
+/* --- SYSTEM --- */
+.dw-sys-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dw-sys-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dw-sys-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-sys-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.68));
+}
+
+.dw-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 10%, transparent);
+  overflow: hidden;
+}
+
+.dw-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--nuvoraos-highlight, #60a5fa), color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 65%, #ffffff));
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dw-bar-fill.is-ram {
+  background: linear-gradient(90deg, #8b5cf6, #c4b5fd);
+}
+
+.dw-bar-fill.is-water {
+  background: linear-gradient(90deg, #0ea5e9, #2dd4bf);
+}
+
+.dw-bar-fill.is-day {
+  background: linear-gradient(90deg, #fbbf24, #fb923c);
+}
+
+.dw-sys-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.65));
+  font-variant-numeric: tabular-nums;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in srgb, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 70%, transparent);
+}
+
+.dw-sys-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* --- MEDIA --- */
+.dw-media-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+}
+
+.dw-media-art {
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 7%, transparent);
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.14));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.5));
+}
+
+.dw-media-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dw-media-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 70px;
+}
+
+.dw-media-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 68px;
+}
+
+.dw-media-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dw-media-artist {
+  font-size: 10.5px;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.62));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dw-media-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dw-media-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 7%, transparent);
+  color: var(--nuvoraos-text, #fff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.dw-media-btn:hover {
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 16%, transparent);
+}
+
+.dw-media-btn:active {
+  transform: scale(0.92);
+}
+
+.dw-media-btn.primary {
+  width: 34px;
+  background: var(--nuvoraos-highlight, #60a5fa);
+  border-color: transparent;
+  color: #0b0e14;
+}
+
+.dw-media-btn.primary:hover {
+  filter: brightness(1.08);
+}
+
+/* --- NOTE --- */
+.dw-note-textarea {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--nuvoraos-text, #f5f7fa);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px 0 4px;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dw-note-textarea::placeholder {
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.36));
+}
+
+.dw-note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.5));
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--nuvoraos-border, rgba(255, 255, 255, 0.08)) 65%, transparent);
+}
+
+.dw-note-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --- WATER --- */
+.dw-water-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dw-water-val {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-water-goal {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.54));
+}
+
+.dw-water-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fb923c;
+}
+
+.dw-water-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dw-water-btn {
+  height: 25px;
+  border-radius: 8px;
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 7%, transparent);
+  color: var(--nuvoraos-text, #fff);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.dw-water-btn:hover {
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 15%, transparent);
+}
+
+.dw-water-btn:active {
+  transform: scale(0.95);
+}
+
+.dw-water-btn.primary {
+  flex: 1;
+  background: color-mix(in srgb, #38bdf8 22%, transparent);
+  border-color: color-mix(in srgb, #38bdf8 48%, transparent);
+  color: #7dd3fc;
+}
+
+:root.light-mode .dw-water-btn.primary {
+  color: #0284c7;
+}
+
+.dw-water-btn.primary:hover {
+  background: color-mix(in srgb, #38bdf8 30%, transparent);
+}
+
+.dw-water-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* --- CALENDAR --- */
+.dw-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 68px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.dw-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-cal-wd {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.45));
+  padding-bottom: 3px;
+  text-transform: uppercase;
+}
+
+.dw-cal-day {
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--nuvoraos-text, #f5f7fa);
+}
+
+.dw-cal-day.is-dim {
+  opacity: 0.24;
+}
+
+.dw-cal-day.is-today {
+  background: var(--nuvoraos-highlight, #60a5fa);
+  color: #0b0e14;
+  font-weight: 800;
+}
+
+/* --- POMODORO --- */
+.dw-pomo-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dw-pomo-ring {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dw-pomo-ring svg {
+  transform: rotate(-90deg);
+}
+
+.dw-pomo-ring-text {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-pomo-side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dw-pomo-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.dw-chip-btn {
+  flex: 1;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
+  background: transparent;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.6));
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dw-chip-btn.active {
+  background: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 22%, transparent);
+  border-color: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 48%, transparent);
+  color: var(--nuvoraos-text, #fff);
+}
+
+.dw-pomo-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dw-pomo-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dw-pomo-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 16%, transparent);
+}
+
+.dw-pomo-pip.done {
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.65);
+}
+
+/* --- PRAYER --- */
+.dw-prayer-next {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dw-prayer-next-name {
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--nuvoraos-highlight, #60a5fa);
+}
+
+.dw-prayer-countdown {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.88;
+}
+
+.dw-prayer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.dw-prayer-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 4px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--nuvoraos-text, #fff) 5%, transparent);
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-prayer-cell.is-next {
+  background: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 18%, transparent);
+  border-color: color-mix(in srgb, var(--nuvoraos-highlight, #60a5fa) 48%, transparent);
+}
+
+.dw-prayer-cell-name {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.58));
+}
+
+.dw-prayer-cell-time {
+  font-size: 11px;
+  font-weight: 700;
+}

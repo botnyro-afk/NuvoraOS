@@ -20,14 +20,14 @@ const DELAYS = [
 export function HideDelay() {
   const t = useT();
   const [value, setValue] = useState(() => {
-    const saved = localStorage.getItem("nectar-dock-hide-delay");
+    const saved = localStorage.getItem("nuvoraos-dock-hide-delay");
     return saved && DELAYS.some((d) => d.value === saved) ? saved : "800";
   });
 
   const change = (next: string) => {
     setValue(next);
-    localStorage.setItem("nectar-dock-hide-delay", next);
-    invoke("save_setting", { key: "nectar-dock-hide-delay", value: next }).catch(() => { });
+    localStorage.setItem("nuvoraos-dock-hide-delay", next);
+    invoke("save_setting", { key: "nuvoraos-dock-hide-delay", value: next }).catch(() => { });
   };
 
   return (

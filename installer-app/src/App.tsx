@@ -15,14 +15,12 @@ import {
   openUrl,
   minimizeWindow,
   closeWindow,
-  uiReady,
   onInstallProgress,
   onUninstallProgress,
 } from "./lib/api";
 
 type Screen =
   | "loading"
-  | "hello"
   | "welcome"
   | "options"
   | "installing"
@@ -80,7 +78,7 @@ function Logo({ size = 64, idle = false }: { size?: number; idle?: boolean }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 220, damping: 18 }}
     >
-      <img src="/nuvoraos.png" alt="NuvoraOS" width={size * 0.78} height={size * 0.78} />
+      <img src="/nuvoraos.png" alt="NuvoraOS" width={size * 0.72} height={size * 0.72} />
     </motion.div>
   );
 }
@@ -158,54 +156,6 @@ function Toggle({
   );
 }
 
-const GREETINGS = [
-  "Hello",
-  "Merhaba",
-  "Bonjour",
-  "Hola",
-  "Hallo",
-  "Ciao",
-  "Olá",
-  "Привет",
-  "こんにちは",
-  "안녕하세요",
-  "你好",
-  "مرحبا",
-  "Hej",
-  "Namaste",
-];
-
-function HelloScreen({ onDone }: { onDone: () => void }) {
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const delay = index === 0 ? 1500 : 750;
-    const timer = window.setTimeout(() => {
-      if (index >= GREETINGS.length - 1) onDone();
-      else setIndex((i) => i + 1);
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [index, onDone]);
-
-  return (
-    <motion.div key="hello" className="hello-screen" onClick={onDone} {...screenVariants}>
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={index}
-          className="hello-word"
-          initial={{ opacity: 0, y: 10, filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: -10, filter: "blur(10px)" }}
-          transition={{ duration: 0.28 }}
-        >
-          {GREETINGS[index]}
-        </motion.span>
-      </AnimatePresence>
-      <span className="hello-brand">NuvoraOS</span>
-    </motion.div>
-  );
-}
-
 function buildFeedbackUrl(reason: string, comment: string, appVersion: string): string {
   const params = new URLSearchParams({
     template: "uninstall_feedback.yml",
@@ -238,7 +188,10 @@ export default function App() {
       setState(s);
       if (s.uninstallMode) {
         if (s.autoUninstall) {
-          handleConfirmUninstall();
+          if (!autoStarted.current) {
+            autoStarted.current = true;
+            handleConfirmUninstall(true);
+          }
         } else {
           setScreen("uninstall-confirm");
         }
@@ -253,13 +206,11 @@ export default function App() {
         setScreen("installing");
         runInstall(dir, s.prefillAllUsers, s.prefillDesktopShortcut);
       } else {
-        setScreen("hello");
+        setScreen("welcome");
       }
     }).catch((e) => {
       setErrorMsg(String(e));
       setScreen("error");
-    }).finally(() => {
-      uiReady().catch(() => {});
     });
   }, []);
 
@@ -317,12 +268,19 @@ export default function App() {
     closeWindow();
   };
 
-  const handleConfirmUninstall = async () => {
+  const handleConfirmUninstall = async (autoClose?: boolean) => {
     setScreen("uninstalling");
     const unlisten = await onUninstallProgress((p) => setProgress(p));
     try {
       await startUninstall();
       setScreen("uninstall-done");
+      if (autoClose ?? state?.autoUninstall) {
+        // The file cleanup runs in a detached PowerShell that waits for this
+        // process to exit before it can delete uninstall.exe. A silent
+        // uninstall must therefore close itself instead of sitting on the
+        // "done" screen.
+        window.setTimeout(() => closeWindow(), 300);
+      }
     } catch (err) {
       setErrorMsg(String(err));
       setScreen("error");
@@ -350,8 +308,6 @@ export default function App() {
             </motion.div>
           )}
 
-          {screen === "hello" && <HelloScreen onDone={() => setScreen("welcome")} />}
-
           {screen === "welcome" && (
             <motion.div key="welcome" className="screen welcome-screen" {...screenVariants}>
               <Logo size={92} idle />
@@ -361,6 +317,10 @@ export default function App() {
                 computer.
               </p>
               <div className="spacer" />
+              <p className="installer-legal">
+                Free software under the GPLv3. The licence, third-party notices,
+                sale terms and privacy policy are installed next to NuvoraOS.
+              </p>
               <div className="actions">
                 <SecondaryButton onClick={() => closeWindow()}>Cancel</SecondaryButton>
                 <PrimaryButton onClick={() => setScreen("options")}>Continue</PrimaryButton>
@@ -457,7 +417,7 @@ export default function App() {
               <div className="spacer" />
               <div className="actions">
                 <SecondaryButton onClick={() => closeWindow()}>Cancel</SecondaryButton>
-                <PrimaryButton onClick={handleConfirmUninstall}>Uninstall</PrimaryButton>
+                <PrimaryButton onClick={() => handleConfirmUninstall()}>Uninstall</PrimaryButton>
               </div>
             </motion.div>
           )}
@@ -549,4 +509,3 @@ export default function App() {
     </div>
   );
 }
-

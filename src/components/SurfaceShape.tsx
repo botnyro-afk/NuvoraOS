@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 export type SurfaceEdge = "top" | "bottom" | "left" | "right";
 
@@ -10,10 +10,6 @@ interface Props {
   radius: number;
   // Radius of the corners on the screen-edge side when there is no flare (a floating surface)
   edgeRadius?: number;
-  // Drawn inside the fill layer, so it is clipped to the same silhouette, flares included
-  children?: ReactNode;
-  // Hides the outline while the surface is still growing, so it cannot trail the fill
-  settling?: boolean;
 }
 
 const INSET = 0.5;
@@ -62,43 +58,108 @@ function silhouette(edge: SurfaceEdge, w: number, h: number, f: number, r: numbe
   return { closed: false, d: `M ${P(w, -f)} ${arc(f, 1, w - f, i)} H ${X(rr)} ${arc(a, 0, i, rr)} V ${Y(h - rr)} ${arc(a, 0, rr, h - i)} H ${X(w - f)} ${arc(f, 1, w, h + f)}` };
 }
 
-export function SurfaceShape({ edge, flare, radius, edgeRadius = 0, children, settling = false }: Props) {
+export function SurfaceShape({ edge, flare, radius, edgeRadius = 0 }: Props) {
   const ref = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const fillRef = useRef<HTMLDivElement>(null);
+  const pathRef = useRef<SVGPathElement>(null);
 
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setSize((prev) => (prev.w === el.clientWidth && prev.h === el.clientHeight ? prev : { w: el.clientWidth, h: el.clientHeight }));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const { w, h } = size;
+  const isPureRect = flare === 0 && (edge === "top" || (edge === "bottom" && edgeRadius > 0));
   const horizontal = edge === "top" || edge === "bottom";
   const ox = horizontal ? flare : 0;
   const oy = horizontal ? 0 : flare;
-  const ready = w > 0 && h > 0;
 
-  const fill = ready ? silhouette(edge, w, h, flare, radius, edgeRadius, 0, ox, oy) : null;
-  const line = ready ? silhouette(edge, w, h, flare, radius, edgeRadius, INSET, 0, 0) : null;
+  const paramsRef = useRef({ edge, flare, radius, edgeRadius, ox, oy, isPureRect, lastW: -1, lastH: -1 });
+  paramsRef.current.edge = edge;
+  paramsRef.current.flare = flare;
+  paramsRef.current.radius = radius;
+  paramsRef.current.edgeRadius = edgeRadius;
+  paramsRef.current.ox = ox;
+  paramsRef.current.oy = oy;
+  paramsRef.current.isPureRect = isPureRect;
 
-  const fillStyle: CSSProperties = {
-    left: horizontal ? -flare : 0,
-    right: horizontal ? -flare : 0,
-    top: horizontal ? 0 : -flare,
-    bottom: horizontal ? 0 : -flare,
-    clipPath: fill ? `path('${fill.d}${fill.closed ? "" : " Z"}')` : "inset(0 0 100% 0)",
+  const paintShape = (force = false, measuredW?: number, measuredH?: number) => {
+    const p = paramsRef.current;
+    const fillEl = fillRef.current;
+    const pathEl = pathRef.current;
+
+    if (p.isPureRect) {
+      p.lastW = -1;
+      p.lastH = -1;
+      if (fillEl) {
+        fillEl.style.clipPath = "none";
+        fillEl.style.borderRadius = "inherit";
+      }
+      if (pathEl) pathEl.removeAttribute("d");
+      return;
+    }
+
+    const el = ref.current;
+    if (!el) return;
+    const w = measuredW && measuredW > 0 ? measuredW : el.clientWidth;
+    const h = measuredH && measuredH > 0 ? measuredH : el.clientHeight;
+    if (!force && w === p.lastW && h === p.lastH) return;
+    p.lastW = w;
+    p.lastH = h;
+    const fill = w > 0 && h > 0 ? silhouette(p.edge, w, h, p.flare, p.radius, p.edgeRadius, 0, p.ox, p.oy) : null;
+    const line = w > 0 && h > 0 ? silhouette(p.edge, w, h, p.flare, p.radius, p.edgeRadius, INSET, 0, 0) : null;
+    if (fillEl) {
+      fillEl.style.borderRadius = "";
+      fillEl.style.clipPath = fill ? `path('${fill.d}${fill.closed ? "" : " Z"}')` : "inset(0 0 100% 0)";
+    }
+    if (pathEl) {
+      if (line) pathEl.setAttribute("d", line.d);
+      else pathEl.removeAttribute("d");
+    }
   };
+
+  // Single persistent ResizeObserver — uses sub-pixel borderBoxSize and a 1-frame
+  // rAF follow-up so flared outlines stay locked to springs with zero right-edge lag.
+  useLayoutEffect(() => {
+    const host = fillRef.current?.parentElement;
+    if (!host) return;
+    let rafId = 0;
+    paintShape(true);
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[0]?.borderBoxSize?.[0];
+      paintShape(false, box?.inlineSize, box?.blockSize);
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          paintShape(false);
+        });
+      }
+    });
+    observer.observe(host);
+    return () => {
+      observer.disconnect();
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // Re-apply in-place when flare/radius/edge props change without resetting clipPath.
+  useLayoutEffect(() => {
+    paintShape(true);
+  }, [edge, flare, radius, edgeRadius, ox, oy, isPureRect]);
+
+  const fillStyle: CSSProperties = isPureRect
+    ? { left: 0, right: 0, top: 0, bottom: 0, borderRadius: "inherit", clipPath: "none" }
+    : {
+        left: horizontal ? -flare : 0,
+        right: horizontal ? -flare : 0,
+        top: horizontal ? 0 : -flare,
+        bottom: horizontal ? 0 : -flare,
+      };
 
   return (
     <>
-      <div className="surface-fill" style={fillStyle} aria-hidden="true">{children}</div>
-      <svg ref={ref} className={`edge-outline${settling ? " settling" : ""}`} aria-hidden>
-        {line && <path d={line.d} />}
-      </svg>
+      <div ref={fillRef} className="surface-fill" style={fillStyle} aria-hidden="true" />
+      {isPureRect ? (
+        <div className="edge-outline edge-outline-rect" aria-hidden="true" />
+      ) : (
+        <svg ref={ref} className="edge-outline" aria-hidden>
+          <path ref={pathRef} />
+        </svg>
+      )}
     </>
   );
 }

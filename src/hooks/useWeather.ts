@@ -62,7 +62,7 @@ interface WeatherState {
   weatherIcon: ComponentType<LucideProps>;
 }
 
-interface ResolvedLocation {
+export interface ResolvedLocation {
   lat: number;
   lon: number;
   city?: string;
@@ -130,7 +130,7 @@ async function fetchWeatherForCoords(
   };
 }
 
-const IP_LOCATION_KEY = "nectar-weather-ip-location";
+const IP_LOCATION_KEY = "nuvoraos-weather-ip-location";
 
 function rememberIpLocation(location: ResolvedLocation): ResolvedLocation {
   try {
@@ -148,7 +148,7 @@ function lastIpLocation(): ResolvedLocation | null {
   }
 }
 
-async function resolveLocation(): Promise<ResolvedLocation | null> {
+export async function resolveLocation(): Promise<ResolvedLocation | null> {
   // 1. Check saved coordinates from settings or localStorage
   try {
     const settings = (await invoke("load_settings").catch(() => ({}))) as Record<
@@ -156,62 +156,46 @@ async function resolveLocation(): Promise<ResolvedLocation | null> {
       any
     >;
     const savedLat =
-      settings["nectar-weather-lat"] || localStorage.getItem("nectar-weather-lat");
+      settings["nuvoraos-weather-lat"] ?? localStorage.getItem("nuvoraos-weather-lat");
     const savedLon =
-      settings["nectar-weather-lon"] || localStorage.getItem("nectar-weather-lon");
+      settings["nuvoraos-weather-lon"] ?? localStorage.getItem("nuvoraos-weather-lon");
     const savedCity =
-      settings["nectar-weather-city"] || localStorage.getItem("nectar-weather-city");
+      settings["nuvoraos-weather-city"] ?? localStorage.getItem("nuvoraos-weather-city");
 
-    if (savedLat && savedLon) {
-      return {
-        lat: parseFloat(savedLat),
-        lon: parseFloat(savedLon),
-        city: savedCity || undefined,
-      };
+    if (
+      savedLat !== undefined && savedLat !== null && savedLat !== "" &&
+      savedLon !== undefined && savedLon !== null && savedLon !== ""
+    ) {
+      const lat = parseFloat(String(savedLat));
+      const lon = parseFloat(String(savedLon));
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        return {
+          lat,
+          lon,
+          city: savedCity ? String(savedCity) : undefined,
+        };
+      }
     }
   } catch {
     // continue to IP geolocation
   }
 
-  // 2. Try IP-based geolocation
-  try {
-    const res = await fetch("https://ipapi.co/json/");
-    if (res.ok) {
-      const data = await res.json();
-      const lat = data.latitude || data.lat;
-      const lon = data.longitude || data.lon;
-      if (lat && lon) {
-        return rememberIpLocation({ lat, lon, city: data.city || undefined });
-      }
-    }
-  } catch {
-    // try fallback
-  }
-
-  // 3. Fallback IP geolocation via HTTPS
-  try {
-    const res = await fetch("https://freeipapi.com/api/json");
-    if (res.ok) {
-      const data = await res.json();
-      if (data.latitude && data.longitude) {
-        return rememberIpLocation({ lat: data.latitude, lon: data.longitude, city: data.cityName || undefined });
-      }
-    }
-  } catch {
-    // fall through to default
-  }
-
-  // 4. More IP geolocation providers
+  // 2. IP-based geolocation. Only providers that send
+  // `Access-Control-Allow-Origin: *` are usable from the webview: the WebView2
+  // fetch runs as http://tauri.localhost, so ipapi.co/freeipapi were rejected
+  // by CORS and logged a red console error on every start (the weather simply
+  // never resolved). geojs answers reliably and ipwho.is is the fallback; both
+  // allow cross-origin reads.
   for (const provider of [
-    { url: "https://ipwho.is/", city: "city" },
     { url: "https://get.geojs.io/v1/ip/geo.json", city: "city" },
+    { url: "https://ipwho.is/", city: "city" },
   ]) {
     try {
       const res = await fetch(provider.url);
       if (!res.ok) continue;
       const data = await res.json();
-      const lat = parseFloat(data.latitude);
-      const lon = parseFloat(data.longitude);
+      const lat = parseFloat(data.latitude ?? data.lat);
+      const lon = parseFloat(data.longitude ?? data.lon);
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
         return rememberIpLocation({ lat, lon, city: data[provider.city] || undefined });
       }
@@ -229,13 +213,13 @@ async function persistWeather(
 ): Promise<void> {
   if (temp !== null) {
     invoke("save_setting", {
-      key: "nectar-weather-cached-temp",
+      key: "nuvoraos-weather-cached-temp",
       value: temp,
     }).catch(() => {});
   }
   if (condition) {
     invoke("save_setting", {
-      key: "nectar-weather-cached-condition",
+      key: "nuvoraos-weather-cached-condition",
       value: condition,
     }).catch(() => {});
   }
@@ -243,20 +227,22 @@ async function persistWeather(
 
 export function useWeather(enabled: boolean) {
   const [temperature, setTemperature] = useState<number | null>(() => {
-    const cached = localStorage.getItem("nectar-weather-cached-temp");
-    return cached !== null ? Number(cached) : null;
+    const cached = localStorage.getItem("nuvoraos-weather-cached-temp");
+    if (cached === null || cached.trim() === "") return null;
+    const n = Number(cached);
+    return Number.isFinite(n) ? n : null;
   });
   const [weatherCondition, setWeatherCondition] = useState<string>(
-    () => localStorage.getItem("nectar-weather-cached-condition") || "",
+    () => localStorage.getItem("nuvoraos-weather-cached-condition") || "",
   );
   const [weatherIcon, setWeatherIcon] = useState<ComponentType<LucideProps>>(
     () => Thermometer,
   );
   const [cityName, setCityName] = useState<string>(
-    () => localStorage.getItem("nectar-weather-city") || "",
+    () => localStorage.getItem("nuvoraos-weather-city") || "",
   );
   const [tempUnit, setTempUnit] = useState<string>(
-    () => localStorage.getItem("nectar-temp-unit") || "celsius",
+    () => localStorage.getItem("nuvoraos-temp-unit") || "celsius",
   );
 
   const tempUnitRef = useRef(tempUnit);
@@ -265,19 +251,26 @@ export function useWeather(enabled: boolean) {
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
+  const fetchSeqRef = useRef(0);
+  const lastFetchedUnitRef = useRef<string | null>(null);
+
   // Core fetch + refresh logic
   const doFetch = useCallback(
     async (showStaleOnError = true, coords?: { lat: number; lon: number }, city?: string) => {
       if (!enabledRef.current) return;
+      const seq = ++fetchSeqRef.current;
 
       try {
         const location = coords ? { ...coords, city: city } : await resolveLocation();
-        if (!location) return;
+        if (!location || seq !== fetchSeqRef.current) return;
+        const unitAtStart = tempUnitRef.current;
         const result = await fetchWeatherForCoords(
           location.lat,
           location.lon,
-          tempUnitRef.current,
+          unitAtStart,
         );
+        if (seq !== fetchSeqRef.current) return;
+        lastFetchedUnitRef.current = unitAtStart;
 
         setTemperature(result.temperature);
         setWeatherCondition(result.weatherCondition);
@@ -287,7 +280,7 @@ export function useWeather(enabled: boolean) {
         // Update city name if resolved from IP geolocation
         if (location.city) {
           setCityName(location.city);
-          localStorage.setItem("nectar-weather-city", location.city);
+          localStorage.setItem("nuvoraos-weather-city", location.city);
         }
       } catch (e) {
         console.warn("Weather fetch failed:", e);
@@ -307,26 +300,27 @@ export function useWeather(enabled: boolean) {
     invoke("load_settings")
       .then((settings: any) => {
         const cachedTemp =
-          settings["nectar-weather-cached-temp"] ??
-          localStorage.getItem("nectar-weather-cached-temp");
-        if (cachedTemp !== undefined && cachedTemp !== null) {
-          setTemperature(Number(cachedTemp));
+          settings["nuvoraos-weather-cached-temp"] ??
+          localStorage.getItem("nuvoraos-weather-cached-temp");
+        if (cachedTemp !== undefined && cachedTemp !== null && String(cachedTemp).trim() !== "") {
+          const n = Number(cachedTemp);
+          if (Number.isFinite(n)) setTemperature(n);
         }
         const cachedCond =
-          settings["nectar-weather-cached-condition"] ??
-          localStorage.getItem("nectar-weather-cached-condition");
+          settings["nuvoraos-weather-cached-condition"] ??
+          localStorage.getItem("nuvoraos-weather-cached-condition");
         if (cachedCond) {
           setWeatherCondition(String(cachedCond));
           setWeatherIcon(() => getWeatherIcon(String(cachedCond)));
         }
         const savedUnit =
-          settings["nectar-temp-unit"] ?? localStorage.getItem("nectar-temp-unit");
+          settings["nuvoraos-temp-unit"] ?? localStorage.getItem("nuvoraos-temp-unit");
         if (savedUnit) {
           setTempUnit(String(savedUnit));
         }
         const savedCity =
-          settings["nectar-weather-city"] ??
-          localStorage.getItem("nectar-weather-city");
+          settings["nuvoraos-weather-city"] ??
+          localStorage.getItem("nuvoraos-weather-city");
         if (savedCity) {
           setCityName(String(savedCity));
         }
@@ -340,7 +334,7 @@ export function useWeather(enabled: boolean) {
       "settings-changed",
       (event) => {
         const { key, value } = event.payload;
-        if (key === "nectar-temp-unit") {
+        if (key === "nuvoraos-temp-unit") {
           setTempUnit(String(value));
         }
       },
@@ -349,7 +343,7 @@ export function useWeather(enabled: boolean) {
       "settings-external-changed",
       (event) => {
         const { key, value } = event.payload;
-        if (key === "nectar-temp-unit") {
+        if (key === "nuvoraos-temp-unit") {
           setTempUnit(String(value));
         }
       },
@@ -392,10 +386,10 @@ export function useWeather(enabled: boolean) {
       "settings-changed",
       (event) => {
         const { key, value } = event.payload;
-        if (key === "nectar-weather-city") {
+        if (key === "nuvoraos-weather-city") {
           setCityName(String(value || ""));
         }
-        if (key === "nectar-weather-city" || key === "nectar-weather-lat" || key === "nectar-weather-lon") {
+        if (key === "nuvoraos-weather-city" || key === "nuvoraos-weather-lat" || key === "nuvoraos-weather-lon") {
           clearTimeout(timer);
           timer = setTimeout(() => doFetch(false), 250);
         }
@@ -417,9 +411,10 @@ export function useWeather(enabled: boolean) {
     return () => clearInterval(interval);
   }, [enabled, doFetch]);
 
-  // Re-fetch when temperature unit changes (without resetting interval)
+  // Re-fetch when temperature unit changes (without duplicating the mount fetch)
   useEffect(() => {
     if (!enabled) return;
+    if (lastFetchedUnitRef.current === null || lastFetchedUnitRef.current === tempUnit) return;
     doFetch(true);
   }, [tempUnit, enabled, doFetch]);
 

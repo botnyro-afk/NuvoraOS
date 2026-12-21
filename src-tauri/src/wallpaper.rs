@@ -40,9 +40,6 @@ struct CachedImage {
 
 static CACHE: Mutex<Vec<CachedImage>> = Mutex::new(Vec::new());
 
-// Kar modu için eski duvar kağıdını sakla
-static SNOW_BACKUP_WALLPAPER: Mutex<Option<PathBuf>> = Mutex::new(None);
-
 /// What Windows draws on one monitor.
 struct Wallpaper {
     path: Option<PathBuf>,
@@ -395,107 +392,4 @@ fn window_behind(hwnd: isize, area: windows::Win32::Foundation::RECT) -> bool {
         }
     }
     false
-}
-
-
-// ---------------------------------------------------------------- Snow Mode Wallpaper
-
-/// Set a wallpaper from the given path
-fn set_wallpaper_internal(path: &Path) -> Result<(), String> {
-    use windows::core::PCWSTR;
-    use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
-    };
-    use windows::Win32::UI::Shell::{DesktopWallpaper, IDesktopWallpaper};
-
-    let path_wide: Vec<u16> = path.to_string_lossy().encode_utf16().chain(Some(0)).collect();
-
-    unsafe {
-        let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let result = (|| {
-            let desktop: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)
-                .map_err(|e| format!("Failed to create IDesktopWallpaper: {}", e))?;
-            
-            // Tüm monitörlere uygula (null = tüm monitörler)
-            desktop.SetWallpaper(PCWSTR::null(), PCWSTR(path_wide.as_ptr()))
-                .map_err(|e| format!("Failed to set wallpaper: {}", e))?;
-            
-            Ok(())
-        })();
-
-        if com {
-            CoUninitialize();
-        }
-        result
-    }
-}
-
-/// Get current wallpaper path
-fn get_current_wallpaper_path() -> Option<PathBuf> {
-    desktop_wallpaper().path
-}
-
-/// Kar modu açıldığında duvar kağıdını değiştir
-/// Masaüstündeki arkaplan.png dosyasını kullanır
-#[tauri::command]
-pub async fn set_snow_wallpaper() -> Result<bool, String> {
-    // Masaüstü yolunu al
-    let desktop_path = match dirs::desktop_dir() {
-        Some(path) => path,
-        None => return Err("Masaüstü klasörü bulunamadı".to_string()),
-    };
-
-    let snow_wallpaper = desktop_path.join("arkaplan.png");
-
-    // Dosya var mı kontrol et
-    if !snow_wallpaper.exists() {
-        return Err(format!(
-            "Kar modu duvar kağıdı bulunamadı: {}. Lütfen masaüstüne 'arkaplan.png' adında bir dosya ekleyin.",
-            snow_wallpaper.display()
-        ));
-    }
-
-    // Mevcut duvar kağıdını yedekle
-    if let Some(current) = get_current_wallpaper_path() {
-        if let Ok(mut backup) = SNOW_BACKUP_WALLPAPER.lock() {
-            if backup.is_none() {
-                *backup = Some(current);
-            }
-        }
-    }
-
-    // Yeni duvar kağıdını ayarla
-    set_wallpaper_internal(&snow_wallpaper)?;
-    
-    Ok(true)
-}
-
-/// Kar modu kapatıldığında eski duvar kağıdını geri yükle
-#[tauri::command]
-pub async fn restore_snow_wallpaper() -> Result<bool, String> {
-    let backup = {
-        let mut guard = SNOW_BACKUP_WALLPAPER.lock().map_err(|e| e.to_string())?;
-        guard.take()
-    };
-
-    if let Some(path) = backup {
-        if path.exists() {
-            set_wallpaper_internal(&path)?;
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-/// Kar modu duvar kağıdı dosyasının var olup olmadığını kontrol et
-#[tauri::command]
-pub async fn check_snow_wallpaper_exists() -> Result<bool, String> {
-    let desktop_path = match dirs::desktop_dir() {
-        Some(path) => path,
-        None => return Ok(false),
-    };
-
-    let snow_wallpaper = desktop_path.join("arkaplan.png");
-    Ok(snow_wallpaper.exists())
 }

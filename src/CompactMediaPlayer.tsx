@@ -3,9 +3,11 @@ import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
 import { Visualizer } from './App';
 import { useT } from './i18n';
-import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon, MusicNoteIcon, SpeakerIcon, AudioOutputIcon, VolumeLowIcon, VolumeHighIcon } from './icons';
-import { ChevronRight } from 'lucide-react';
+import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon, SpeakerIcon, AudioOutputIcon, VolumeLowIcon, VolumeHighIcon } from './icons';
+import { ChevronRight, Disc3, AlignLeft, Pin } from 'lucide-react';
 import { MediaSourceButton, type MediaSession } from "./components/MediaSourceButton";
+import { MediaArtworkSkin, type MediaSkin } from "./components/MediaArtworkSkin";
+import { SyncedLyrics } from "./components/SyncedLyrics";
 import { setVisibleInterval } from "./hooks/visibleInterval";
 
 interface MediaInfo {
@@ -39,12 +41,18 @@ interface CompactMediaPlayerProps {
   onLayoutChange: (layout: 'classic' | 'compact') => void;
   sessions: MediaSession[];
   onNextPanel: (e: React.MouseEvent) => void;
+  mediaSkin: MediaSkin;
+  onCycleSkin: (e: React.MouseEvent) => void;
+  lyricsOpen: boolean;
+  onToggleLyrics: (e: React.MouseEvent) => void;
+  musicPinned: boolean;
+  onTogglePin: (e: React.MouseEvent) => void;
 }
 
 const MARQUEE_SPEED = 30;
 const MARQUEE_MIN_DURATION = 5;
 
-function TitleMarquee({ title }: { title: string }) {
+function TitleMarquee({ title, className = 'cmp-title' }: { title: string; className?: string }) {
   const textRef = useRef<HTMLSpanElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
@@ -56,7 +64,7 @@ function TitleMarquee({ title }: { title: string }) {
       if (textRef.current && containerRef.current) {
         const textWidth = textRef.current.scrollWidth;
         const containerWidth = containerRef.current.clientWidth;
-        const overflow = textWidth > containerWidth;
+        const overflow = textWidth > containerWidth + 1;
         setIsOverflowing(overflow);
         if (overflow) {
           const distance = textWidth - containerWidth;
@@ -72,10 +80,10 @@ function TitleMarquee({ title }: { title: string }) {
   }, [title]);
 
   return (
-    <div ref={containerRef} className="cmp-marquee-wrap">
+    <div ref={containerRef} className={`cmp-marquee-wrap${isOverflowing ? ' is-overflowing' : ''}`}>
       <span
         ref={textRef}
-        className={`cmp-title ${isOverflowing ? 'cmp-marquee' : ''}`}
+        className={`${className} ${isOverflowing ? 'cmp-marquee' : ''}`}
         style={{
           '--scroll-distance': isOverflowing ? `-${scrollDistance}px` : undefined,
           '--scroll-duration': `${scrollDuration}s`,
@@ -122,11 +130,17 @@ export function CompactMediaPlayer({
   onLayoutChange,
   sessions,
   onNextPanel,
+  mediaSkin,
+  onCycleSkin,
+  lyricsOpen,
+  onToggleLyrics,
+  musicPinned,
+  onTogglePin,
 }: CompactMediaPlayerProps) {
   const t = useT();
 
   const scrollVolume = (e: React.WheelEvent) => {
-    if (localStorage.getItem("nectar-notch-scroll-volume") !== "true") return;
+    if (localStorage.getItem("nuvoraos-notch-scroll-volume") !== "true") return;
     e.stopPropagation();
     const change = e.deltaY < 0 ? 0.02 : -0.02;
     onVolumeChange(Math.min(1, Math.max(0, Math.round((volume + change) * 100) / 100)));
@@ -148,8 +162,9 @@ export function CompactMediaPlayer({
     if (!isSeekingRef.current) {
       backendPosRef.current = positionMs;
       backendTimeRef.current = positionUpdatedAt || Date.now();
+      setDisplayPosition(Math.min(positionMs, durationMs || Infinity));
     }
-  }, [positionMs, positionUpdatedAt]);
+  }, [positionMs, positionUpdatedAt, durationMs]);
 
   // displayPosition is the live, extrapolated position
   const [displayPosition, setDisplayPosition] = useState(() => {
@@ -171,23 +186,48 @@ export function CompactMediaPlayer({
     return () => clearInterval(interval);
   }, [isPlaying, durationMs]);
 
-  // Seek handlers
-  const handleSeekStart = useCallback(() => {
-    isSeekingRef.current = true;
-  }, []);
-
-  const handleSeekChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setDisplayPosition(Number(e.target.value));
-  }, []);
+  const displayPositionRef = useRef(displayPosition);
+  displayPositionRef.current = displayPosition;
+  const seekCleanupRef = useRef<(() => void) | null>(null);
 
   const handleSeekEnd = useCallback(() => {
-    const seekPos = displayPosition;
+    if (!isSeekingRef.current) return;
+    if (seekCleanupRef.current) {
+      seekCleanupRef.current();
+      seekCleanupRef.current = null;
+    }
+    const seekPos = displayPositionRef.current;
     isSeekingRef.current = false;
     // Update backend refs to the seek position so extrapolation continues from there
     backendPosRef.current = seekPos;
     backendTimeRef.current = Date.now();
     invoke('media_seek', { positionMs: seekPos }).catch(() => {});
-  }, [displayPosition]);
+  }, []);
+
+  // Seek handlers
+  const handleSeekStart = useCallback(() => {
+    isSeekingRef.current = true;
+    if (seekCleanupRef.current) seekCleanupRef.current();
+    const onRelease = () => handleSeekEnd();
+    window.addEventListener('mouseup', onRelease);
+    window.addEventListener('touchend', onRelease);
+    window.addEventListener('touchcancel', onRelease);
+    seekCleanupRef.current = () => {
+      window.removeEventListener('mouseup', onRelease);
+      window.removeEventListener('touchend', onRelease);
+      window.removeEventListener('touchcancel', onRelease);
+    };
+  }, [handleSeekEnd]);
+
+  useEffect(() => {
+    return () => {
+      if (seekCleanupRef.current) seekCleanupRef.current();
+    };
+  }, []);
+
+  const handleSeekChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setDisplayPosition(Number(e.target.value));
+  }, []);
 
   const progressPercent = durationMs > 0 ? (displayPosition / durationMs) * 100 : 0;
 
@@ -196,36 +236,44 @@ export function CompactMediaPlayer({
       {/* Row 1: Album art + Title/Artist + Visualizer */}
       <div className="cmp-row cmp-row-info">
         <div className="cmp-art" onClick={(e) => { e.stopPropagation(); onLayoutChange('classic'); }} style={{ cursor: 'pointer' }}>
-          <AnimatePresence mode="wait" initial={false}>
-            {albumArtUrl ? (
-              <motion.img
-                key={`art-${albumArtKey}`}
-                src={albumArtUrl}
-                alt={t("media.art")}
-                draggable={false}
-                initial={{ rotateY: 90, opacity: 0 }}
-                animate={{ rotateY: 0, opacity: 1 }}
-                exit={{ rotateY: -90, opacity: 0 }}
-                transition={{ duration: 0.3, ease: "easeInOut" }}
-              />
-            ) : (
-              <motion.div
-                key="placeholder"
-                className="cmp-art-placeholder"
-                initial={{ rotateY: 90, opacity: 0 }}
-                animate={{ rotateY: 0, opacity: 1 }}
-                exit={{ rotateY: -90, opacity: 0 }}
-                transition={{ duration: 0.3, ease: "easeInOut" }}
-              >
-                <MusicNoteIcon size={22} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <MediaArtworkSkin
+            skin={mediaSkin}
+            albumArtUrl={albumArtUrl}
+            albumArtKey={albumArtKey}
+            isPlaying={isPlaying}
+            size="compact"
+            alt={t("media.art")}
+          />
         </div>
         <div className="cmp-track">
           <TitleMarquee title={mediaInfo.title} />
-          <span className="cmp-artist">{mediaInfo.artist}</span>
+          <TitleMarquee title={mediaInfo.artist} className="cmp-artist" />
         </div>
+        <button
+          className={`music-calendar-btn${mediaSkin !== 'cover' ? ' is-on' : ''}`}
+          onClick={onCycleSkin}
+          title={t("music.cycleSkin")}
+          aria-label={t("music.cycleSkin")}
+        >
+          <Disc3 size={14} strokeWidth={1.85} />
+        </button>
+        <button
+          className={`music-calendar-btn${lyricsOpen ? ' is-on' : ''}`}
+          onClick={onToggleLyrics}
+          title={t("music.lyricsToggle")}
+          aria-label={t("music.lyricsToggle")}
+        >
+          <AlignLeft size={14} strokeWidth={1.85} />
+        </button>
+        <button
+          className={`music-calendar-btn music-pin-btn${musicPinned ? ' is-on' : ''}`}
+          onClick={onTogglePin}
+          title={musicPinned ? t("music.unpin") : t("music.pin")}
+          aria-label={musicPinned ? t("music.unpin") : t("music.pin")}
+          aria-pressed={musicPinned}
+        >
+          <Pin size={12} strokeWidth={2} />
+        </button>
         <MediaSourceButton sessions={sessions} />
         <button className="music-calendar-btn" onClick={onNextPanel} title={t("music.nextPanel")} aria-label={t("music.nextPanel")}>
           <ChevronRight size={16} strokeWidth={1.75} />
@@ -346,6 +394,17 @@ export function CompactMediaPlayer({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {lyricsOpen && (
+        <SyncedLyrics
+          title={mediaInfo.title}
+          artist={mediaInfo.artist}
+          positionMs={mediaInfo.position_ms}
+          positionUpdatedAt={mediaInfo.position_updated_at}
+          durationMs={mediaInfo.duration_ms}
+          isPlaying={isPlaying}
+        />
+      )}
 
     </div>
   );

@@ -26,23 +26,7 @@ pub fn extract<F: FnMut(f32, &str)>(dest: &Path, mut on_progress: F) -> Result<(
             if let Some(parent) = out_path.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
-            let mut out_file = None;
-            let mut last_err = String::new();
-            for attempt in 0..25 {
-                match std::fs::File::create(&out_path) {
-                    Ok(f) => {
-                        out_file = Some(f);
-                        break;
-                    }
-                    Err(e) => {
-                        last_err = e.to_string();
-                        if attempt < 24 {
-                            std::thread::sleep(std::time::Duration::from_millis(200));
-                        }
-                    }
-                }
-            }
-            let mut out_file = out_file.ok_or(last_err)?;
+            let mut out_file = std::fs::File::create(&out_path).map_err(|e| e.to_string())?;
             std::io::copy(&mut entry, &mut out_file).map_err(|e| e.to_string())?;
         }
 

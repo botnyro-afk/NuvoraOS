@@ -144,35 +144,6 @@ fn repair_uninstaller(exe: &Path, uninstall_exe: &Path) {
     let _ = std::fs::copy(exe, uninstall_exe);
 }
 
-fn registered_install_scope(install_dir: &Path) -> Option<bool> {
-    use std::os::windows::process::CommandExt;
-    let norm = |p: &Path| {
-        p.to_string_lossy()
-            .trim_end_matches(['\\', '/'])
-            .to_lowercase()
-    };
-    let target = norm(install_dir);
-    for (root, all_users) in [("HKLM", true), ("HKCU", false)] {
-        for subkey in ["NuvoraOS", "Nectar"] {
-            let key = format!(r"{}\Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", root, subkey);
-            let Ok(out) = std::process::Command::new("reg")
-                .args(["query", &key, "/v", "InstallLocation"])
-                .creation_flags(0x0800_0000)
-                .output() else { continue };
-            if !out.status.success() {
-                continue;
-            }
-            let text = String::from_utf8_lossy(&out.stdout);
-            let Some(line) = text.lines().find(|l| l.contains("REG_SZ")) else { continue };
-            let loc = line.split("REG_SZ").nth(1).unwrap_or("").trim().trim_matches('"');
-            if !loc.is_empty() && norm(Path::new(loc)) == target {
-                return Some(all_users);
-            }
-        }
-    }
-    None
-}
-
 pub fn install_scope(install_dir: &Path) -> Option<bool> {
     if let Ok(scope) = std::fs::read_to_string(install_dir.join(".install-scope")) {
         return Some(scope.trim() == "all-users");
@@ -186,7 +157,7 @@ pub fn install_scope(install_dir: &Path) -> Option<bool> {
     } else if under("LOCALAPPDATA", "programs\\") {
         Some(false)
     } else {
-        registered_install_scope(install_dir)
+        None
     }
 }
 
@@ -232,7 +203,7 @@ pub fn heal_uninstall_registration() {
         let _ = set_string(hkey, "DisplayName", "NuvoraOS");
         let _ = set_string(hkey, "DisplayIcon", &icon_str);
         let _ = set_string(hkey, "DisplayVersion", env!("CARGO_PKG_VERSION"));
-        let _ = set_string(hkey, "Publisher", "NuvoraOS");
+        let _ = set_string(hkey, "Publisher", "fruyorsan");
         let _ = set_string(hkey, "InstallLocation", &install_location);
         let _ = set_string(hkey, "UninstallString", &uninstall_string);
         let _ = set_dword(hkey, "NoModify", 1);

@@ -7,11 +7,6 @@ use tauri::{AppHandle, Wry};
 const LOCALES: &[(&str, &str)] = &[
     ("en", include_str!("../../src/locales/en.json")),
     ("tr", include_str!("../../src/locales/tr.json")),
-    ("de", include_str!("../../src/locales/de.json")),
-    ("ar", include_str!("../../src/locales/ar.json")),
-    ("es", include_str!("../../src/locales/es.json")),
-    ("fr", include_str!("../../src/locales/fr.json")),
-    ("pl", include_str!("../../src/locales/pl.json")),
 ];
 
 type Messages = HashMap<String, String>;
@@ -26,33 +21,47 @@ fn catalog() -> &'static HashMap<&'static str, Messages> {
     })
 }
 
-#[cfg(not(windows))]
 fn system_language() -> String {
-    ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .find(|v| !v.is_empty() && v != "C" && v != "POSIX")
-        .and_then(|v| v.split(['_', '.', '-']).next().map(|s| s.to_lowercase()))
-        .unwrap_or_else(|| "en".into())
-}
-
-#[cfg(windows)]
-fn system_language() -> String {
-    use windows::Win32::Globalization::GetUserDefaultLocaleName;
-    let mut buf = [0u16; 85];
-    let len = unsafe { GetUserDefaultLocaleName(&mut buf) };
-    if len <= 0 {
-        return "en".into();
+    #[cfg(nuvoraos_windows)]
+    {
+        use windows::Win32::Globalization::GetUserDefaultLocaleName;
+        let mut buf = [0u16; 85];
+        let len = unsafe { GetUserDefaultLocaleName(&mut buf) };
+        if len <= 0 {
+            return "en".into();
+        }
+        String::from_utf16_lossy(&buf[..len as usize - 1])
+            .split('-')
+            .next()
+            .unwrap_or("en")
+            .to_lowercase()
     }
-    String::from_utf16_lossy(&buf[..len as usize - 1])
-        .split('-')
-        .next()
-        .unwrap_or("en")
-        .to_lowercase()
+
+    // POSIX locale: LC_ALL wins over LC_MESSAGES over LANG, and the value looks
+    // like "tr_TR.UTF-8@euro" — the language is the part before the first "_".
+    #[cfg(not(nuvoraos_windows))]
+    {
+        for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            let Ok(value) = std::env::var(key) else { continue };
+            let value = value.trim();
+            if value.is_empty() || value == "C" || value == "POSIX" {
+                continue;
+            }
+            let language = value
+                .split(['_', '.', '@'])
+                .next()
+                .unwrap_or_default()
+                .to_lowercase();
+            if !language.is_empty() {
+                return language;
+            }
+        }
+        "en".into()
+    }
 }
 
 fn language(app: &AppHandle) -> String {
-    let preference = crate::utils::get_setting_str(app, "nectar-language").unwrap_or_else(|| "system".into());
+    let preference = crate::utils::get_setting_str(app, "nuvoraos-language").unwrap_or_else(|| "system".into());
     let wanted = if preference == "system" { system_language() } else { preference };
     if catalog().contains_key(wanted.as_str()) { wanted } else { "en".into() }
 }

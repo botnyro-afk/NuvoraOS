@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
+import { readFileSync } from "node:fs";
+
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
@@ -8,6 +11,10 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react(), svgr()],
+
+  define: {
+    __NUVORAOS_VERSION__: JSON.stringify(pkg.version),
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
@@ -40,8 +47,10 @@ export default defineConfig(async () => ({
         overlay: "overlay.html",
         settings: "settings.html",
         calendar: "calendar.html",
+        notepad: "notepad.html",
         dock: "dock.html",
         pet: "pet.html",
+        widget: "widget.html",
       },
     },
   },

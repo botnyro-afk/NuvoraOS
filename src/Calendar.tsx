@@ -1,16 +1,14 @@
-import './platform';
-import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { Effect, EffectState } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { emit } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import { Check, ChevronLeft, ChevronRight, RefreshCw, Settings as SettingsIcon } from "lucide-react";
 import { WindowControls } from "./components/WindowControls";
 import { initTheme } from "./theme";
+import { openSettingsAt } from "./settingsNav";
 import { useCaldav, type CalEvent } from "./hooks/useCaldav";
-import { dateLocale, timeAgo, useT, weekdayNames } from "./i18n";
-import { daysSinceWeekStart, useWeekStart } from "./weekStart";
+import { dateLocale, timeAgo, useT, weekHeader, weekStartsOn } from "./i18n";
+import { isoWeek } from "./holidays";
 import "./Calendar.css";
 
 type View = "day" | "week" | "month" | "agenda";
@@ -22,14 +20,14 @@ const VIEWS: { id: View; labelKey: string }[] = [
   { id: "agenda", labelKey: "calendar.view.agenda" },
 ];
 
-const VIEW_KEY = "nectar-calendar-window-view";
-const HIDDEN_KEY = "nectar-calendar-hidden";
-const appWindow = getCurrentWebviewWindow();
+const VIEW_KEY = "nuvoraos-calendar-window-view";
+const HIDDEN_KEY = "nuvoraos-calendar-hidden";
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const startOfWeek = (d: Date) => addDays(d, -((d.getDay() - weekStartsOn() + 7) % 7));
 
 function eventsOn(events: CalEvent[], day: Date): CalEvent[] {
   const from = day.getTime();
@@ -67,12 +65,11 @@ function readHidden(): Set<string> {
 }
 
 function colorStyle(e: CalEvent): React.CSSProperties {
-  return { ["--c" as string]: e.color ?? "var(--nectar-text, #fff)" };
+  return { ["--c" as string]: e.color ?? "var(--nuvoraos-text, #fff)" };
 }
 
 function CalendarWindow() {
   const t = useT();
-  const weekStart = useWeekStart();
   const state = useCaldav();
   const today = startOfDay(new Date());
   const [view, setViewState] = useState<View>(readView);
@@ -80,15 +77,31 @@ function CalendarWindow() {
   const [hidden, setHidden] = useState<Set<string>>(readHidden);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const hour12 = localStorage.getItem("nectar-time-format-24h") !== "true";
+  const [hour12, setHour12] = useState(() => localStorage.getItem("nuvoraos-time-format-24h") === "false");
 
   useEffect(() => initTheme(), []);
 
   useEffect(() => {
-    appWindow.setEffects({ effects: [Effect.Acrylic], state: EffectState.Active, color: [10, 10, 15, 20] }).catch(() => {})
-      .finally(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => invoke("on_demand_window_ready").catch(() => {})));
+    let alive = true;
+    invoke<Record<string, unknown>>("load_settings")
+      .then((s) => {
+        if (!alive) return;
+        const v = s["nuvoraos-time-format-24h"];
+        if (v !== undefined) setHour12(v === false || v === "false");
+      })
+      .catch(() => {});
+    const unlisten = listen<{ key: string; value: unknown }>("settings-changed", (e) => {
+      if (e.payload.key === "nuvoraos-time-format-24h") {
+        setHour12(e.payload.value === false || e.payload.value === "false");
+      }
     });
+    return () => {
+      alive = false;
+      unlisten.then((f) => f());
+    };
+  }, []);
+
+  useEffect(() => {
     const preventContext = (e: MouseEvent) => e.preventDefault();
     document.addEventListener("contextmenu", preventContext);
     return () => document.removeEventListener("contextmenu", preventContext);
@@ -126,8 +139,7 @@ function CalendarWindow() {
   };
 
   const manageSources = async () => {
-    await invoke("open_settings_window");
-    await emit("settings-navigate", "calendar-sync");
+    await openSettingsAt("calendar-sync");
   };
 
   const shift = (dir: number) => {
@@ -148,7 +160,7 @@ function CalendarWindow() {
 
   let title: string;
   if (view === "week") {
-    const first = addDays(anchor, -daysSinceWeekStart(anchor, weekStart));
+    const first = startOfWeek(anchor);
     const last = addDays(first, 6);
     const fmt = (d: Date) => d.toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
     title = `${fmt(first)} – ${first.getMonth() === last.getMonth() ? last.getDate() : fmt(last)}`;
@@ -165,7 +177,7 @@ function CalendarWindow() {
   return (
     <div className="cw">
       <div className="cw-titlebar" data-tauri-drag-region>
-        <span className="cw-title-text" data-tauri-drag-region>
+        <span className="cw-title-text">
           {t("calendar.title")}
         </span>
         <WindowControls />
@@ -177,7 +189,7 @@ function CalendarWindow() {
           <ul className="cw-sources">
             {state.calendars.map((c) => {
               const off = hidden.has(c.name);
-              const color = c.color ?? "var(--nectar-text, #fff)";
+              const color = c.color ?? "var(--nuvoraos-text, #fff)";
               return (
                 <li key={c.name}>
                   <button onClick={() => toggleCalendar(c.name)} className={off ? "off" : ""}>
@@ -310,12 +322,12 @@ interface HoverCard {
 
 const CARD_WIDTH = 236;
 
-function MonthView({ anchor, today, events, time, onSelect, onOpen }: MonthProps) {
+export function MonthView({ anchor, today, events, time, onSelect, onOpen }: MonthProps) {
   const t = useT();
-  const weekStart = useWeekStart();
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
-  const gridStart = addDays(first, -daysSinceWeekStart(first, weekStart));
+  const gridStart = startOfWeek(first);
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+  const mondayFirst = weekStartsOn() === 1;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -354,13 +366,14 @@ function MonthView({ anchor, today, events, time, onSelect, onOpen }: MonthProps
 
   return (
     <div ref={wrapRef} className="cw-month">
-      <div className="cw-dow">
-        {weekdayNames("short", weekStart).map((d) => (
-          <div key={d}>{d}</div>
+      <div className={`cw-dow${mondayFirst ? " monday-first" : ""}`}>
+        {mondayFirst && <div className="cw-weekno-head" />}
+        {weekHeader("short").map((d, i) => (
+          <div key={i}>{d}</div>
         ))}
       </div>
-      <div ref={gridRef} className="cw-grid">
-        {days.map((day) => {
+      <div ref={gridRef} className={`cw-grid${mondayFirst ? " monday-first" : ""}`}>
+        {days.map((day, index) => {
           const list = eventsOn(events, day);
           const inMonth = day.getMonth() === anchor.getMonth();
           const classes = ["cw-cell"];
@@ -382,7 +395,7 @@ function MonthView({ anchor, today, events, time, onSelect, onOpen }: MonthProps
           }
           const colors = Array.from(new Set(list.map((e) => e.color ?? "currentColor"))).slice(0, 4);
 
-          return (
+          const cell = (
             <div
               key={day.getTime()}
               className={classes.join(" ")}
@@ -407,6 +420,17 @@ function MonthView({ anchor, today, events, time, onSelect, onOpen }: MonthProps
                 )}
               </div>
             </div>
+          );
+
+          // ISO weeks only line up with Monday-first rows, so the column exists
+          // exactly when the locale starts the week on Monday.
+          return mondayFirst && index % 7 === 0 ? (
+            <Fragment key={day.getTime()}>
+              <div className="cw-weekno">{isoWeek(day)}</div>
+              {cell}
+            </Fragment>
+          ) : (
+            cell
           );
         })}
       </div>
@@ -434,8 +458,7 @@ function MonthView({ anchor, today, events, time, onSelect, onOpen }: MonthProps
 
 function WeekView({ anchor, today, events, time, onOpen }: { anchor: Date; today: Date; events: CalEvent[]; time: (ms: number) => string; onOpen: (d: Date) => void }) {
   const t = useT();
-  const weekStart = useWeekStart();
-  const first = addDays(anchor, -daysSinceWeekStart(anchor, weekStart));
+  const first = startOfWeek(anchor);
   return (
     <div className="cw-week">
       {Array.from({ length: 7 }, (_, i) => {
@@ -463,7 +486,11 @@ function WeekView({ anchor, today, events, time, onOpen }: { anchor: Date; today
 function DayView({ day, events, time }: { day: Date; events: CalEvent[]; time: (ms: number) => string }) {
   const t = useT();
   const list = eventsOn(events, day);
-  const [nowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   if (list.length === 0) return <div className="cw-empty-day">{t("calendar.nothingPlanned")}</div>;
   return (
     <div className="cw-list">
@@ -526,8 +553,11 @@ function AgendaView({ today, events, time, onOpen }: { today: Date; events: CalE
   );
 }
 
-createRoot(document.getElementById("root") as HTMLElement).render(
-  <StrictMode>
-    <CalendarWindow />
-  </StrictMode>,
-);
+const rootEl = document.getElementById("root");
+if (rootEl) {
+  createRoot(rootEl).render(
+    <StrictMode>
+      <CalendarWindow />
+    </StrictMode>,
+  );
+}

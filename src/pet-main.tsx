@@ -1,11 +1,5 @@
-import './platform';
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { Pet } from "./Pet";
-import "./Pet.css";
+import "./pet.css";
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <Pet />
-  </React.StrictMode>,
-);
+createRoot(document.getElementById("root")!).render(<Pet />);

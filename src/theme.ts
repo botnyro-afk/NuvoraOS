@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { applyBackdrop, enableBackdrop, usesBackdrop } from "./backdrop";
+import { applyBackdrop, enableBackdrop, usesBackdrop, clearBackdrop } from "./backdrop";
+import { hydrateStorageFromSettings } from "./storage";
+import { applyGpuOffMode } from "./perfMode";
 
 // Convert a hex color string to rgba with a specified alpha
 function hexToRgba(hex: string, alpha: number): string {
@@ -53,11 +55,12 @@ export function hexToHsl(hex: string): HSL {
     h /= 6;
   }
 
-  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+  return { h: Math.round(h * 360) % 360, s: Math.round(s * 100), l: Math.round(l * 100) };
 }
 
 // Convert HSL back to Hex color string
 export function hslToHex(h: number, s: number, l: number): string {
+  h = ((h % 360) + 360) % 360;
   s /= 100;
   l /= 100;
   const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -152,27 +155,27 @@ function applyMaterialPalette(root: HTMLElement, seed: string, light: boolean, o
   const tint = Math.min(s, 60);
   const set = (name: string, value: string) => root.style.setProperty(name, value);
   if (light) {
-    set("--nectar-bg", hsla(h, tint * 0.6, 95, op));
-    set("--nectar-bg-expanded", hsla(h, tint * 0.55, 92, opExpanded));
-    set("--nectar-bg-panel", hsla(h, tint * 0.55, 92, opPanel));
-    set("--nectar-text", hsla(h, 18, 12));
-    set("--nectar-text-muted", hsla(h, 12, 28, 0.75));
-    set("--nectar-border", hsla(h, 15, 30, 0.16));
-    set("--nectar-group-bg", hsla(h, 35, 45, 0.08));
-    set("--nectar-highlight", hsla(h, Math.max(s, 45), 38));
-    set("--nectar-on-highlight", "#ffffff");
+    set("--nuvoraos-bg", hsla(h, tint * 0.6, 95, op));
+    set("--nuvoraos-bg-expanded", hsla(h, tint * 0.55, 92, opExpanded));
+    set("--nuvoraos-bg-panel", hsla(h, tint * 0.55, 92, opPanel));
+    set("--nuvoraos-text", hsla(h, 18, 12));
+    set("--nuvoraos-text-muted", hsla(h, 12, 28, 0.75));
+    set("--nuvoraos-border", hsla(h, 15, 30, 0.16));
+    set("--nuvoraos-group-bg", hsla(h, 35, 45, 0.08));
+    set("--nuvoraos-highlight", hsla(h, Math.max(s, 45), 38));
+    set("--nuvoraos-on-highlight", "#ffffff");
   } else {
-    set("--nectar-bg", hsla(h, tint * 0.35, 9, op));
-    set("--nectar-bg-expanded", hsla(h, tint * 0.35, 12, opExpanded));
-    set("--nectar-bg-panel", hsla(h, tint * 0.35, 12, opPanel));
-    set("--nectar-text", hsla(h, 25, 92));
-    set("--nectar-text-muted", hsla(h, 14, 78, 0.8));
-    set("--nectar-border", hsla(h, 18, 70, 0.16));
-    set("--nectar-group-bg", hsla(h, 35, 70, 0.08));
-    set("--nectar-highlight", hsla(h, Math.max(s, 55), 78));
-    set("--nectar-on-highlight", hsla(h, 55, 16));
+    set("--nuvoraos-bg", hsla(h, tint * 0.35, 9, op));
+    set("--nuvoraos-bg-expanded", hsla(h, tint * 0.35, 12, opExpanded));
+    set("--nuvoraos-bg-panel", hsla(h, tint * 0.35, 12, opPanel));
+    set("--nuvoraos-text", hsla(h, 25, 92));
+    set("--nuvoraos-text-muted", hsla(h, 14, 78, 0.8));
+    set("--nuvoraos-border", hsla(h, 18, 70, 0.16));
+    set("--nuvoraos-group-bg", hsla(h, 35, 70, 0.08));
+    set("--nuvoraos-highlight", hsla(h, Math.max(s, 55), 78));
+    set("--nuvoraos-on-highlight", hsla(h, 55, 16));
   }
-  set("--nectar-accent", seed);
+  set("--nuvoraos-accent", seed);
 }
 
 let accentGeneration = 0;
@@ -186,10 +189,10 @@ async function applyAccent(
   legacy: boolean
 ) {
   const generation = ++accentGeneration;
-  const accentMode = legacy ? "mono" : localStorage.getItem("nectar-theme-accent") || "mono";
+  const accentMode = legacy ? "mono" : localStorage.getItem("nuvoraos-theme-accent") || "mono";
   let color: string | null = null;
   if (accentMode === "custom") {
-    color = localStorage.getItem("nectar-theme-accent-color") || DEFAULT_ACCENT_COLOR;
+    color = localStorage.getItem("nuvoraos-theme-accent-color") || DEFAULT_ACCENT_COLOR;
   } else if (accentMode === "system" || material) {
     color = await invoke<string>("get_system_accent_color").catch(() => null);
     if (generation !== accentGeneration) return;
@@ -202,14 +205,16 @@ async function applyAccent(
   if (!isHex(color)) {
     // Monochrome: highlights use the text color, and text on them uses the opaque surface color
     // (the translucent background would turn it grey on glass).
-    root.style.removeProperty("--nectar-highlight");
-    root.style.setProperty("--nectar-on-highlight", surface);
+    root.style.removeProperty("--nuvoraos-highlight");
+    root.style.setProperty("--nuvoraos-on-highlight", surface);
     return;
   }
-  root.style.setProperty("--nectar-accent", color);
-  root.style.setProperty("--nectar-highlight", color);
-  root.style.setProperty("--nectar-on-highlight", contrastText(color));
+  root.style.setProperty("--nuvoraos-accent", color);
+  root.style.setProperty("--nuvoraos-highlight", color);
+  root.style.setProperty("--nuvoraos-on-highlight", contrastText(color));
 }
+
+let themeGeneration = 0;
 
 export async function applyTheme(
   mode: string,
@@ -218,28 +223,35 @@ export async function applyTheme(
   saturation?: number,
   brightness?: number
 ) {
+  const gen = ++themeGeneration;
   const root = document.documentElement;
   mode = resolveMode(mode);
 
   // Legacy Mode keeps the classic look: no glass or Material You, and monochrome highlights.
-  const legacy = localStorage.getItem("nectar-legacy-mode") === "true";
-  const style = legacy ? "solid" : localStorage.getItem("nectar-theme-style") || "solid";
+  const legacy = localStorage.getItem("nuvoraos-legacy-mode") === "true";
+  const style = legacy ? "solid" : localStorage.getItem("nuvoraos-theme-style") || "liquid";
   root.classList.remove(...THEME_STYLES.map((s) => `style-${s}`));
   root.classList.add(`style-${(THEME_STYLES as readonly string[]).includes(style) ? style : "solid"}`);
 
-  if (opacity === undefined || opacity === null) {
-    const cachedOpacity = localStorage.getItem('nectar-theme-opacity');
-    opacity = cachedOpacity !== null ? parseFloat(cachedOpacity) : 0.80;
+  // A cleared field or an imported profile can leave "" or garbage in these
+  // keys. parseFloat("") is NaN, and an NaN opacity produced an invalid
+  // `rgba(..., NaN)` that browsers drop, leaving a fully transparent notch.
+  const cachedNumber = (key: string, fallback: number) => {
+    const raw = localStorage.getItem(key);
+    const parsed = raw === null ? NaN : parseFloat(raw);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+
+  if (opacity === undefined || opacity === null || !Number.isFinite(opacity)) {
+    opacity = cachedNumber('nuvoraos-theme-opacity', 0.6);
   }
 
-  if (saturation === undefined || saturation === null) {
-    const cachedSaturation = localStorage.getItem('nectar-theme-saturation');
-    saturation = cachedSaturation !== null ? parseFloat(cachedSaturation) : 0.50;
+  if (saturation === undefined || saturation === null || !Number.isFinite(saturation)) {
+    saturation = cachedNumber('nuvoraos-theme-saturation', 0.5);
   }
 
-  if (brightness === undefined || brightness === null) {
-    const cachedBrightness = localStorage.getItem('nectar-theme-brightness');
-    brightness = cachedBrightness !== null ? parseFloat(cachedBrightness) : 0.15;
+  if (brightness === undefined || brightness === null || !Number.isFinite(brightness)) {
+    brightness = cachedNumber('nuvoraos-theme-brightness', 0.15);
   }
 
   const op = opacity;
@@ -247,20 +259,20 @@ export async function applyTheme(
   // Large panels (calendar, command center) need a denser fill than the pill to stay readable on glass.
   const opPanel = Math.max(opExpanded, 0.82);
   let surface = '#000000';
-  root.style.setProperty('--nectar-opacity', String(op));
-  root.style.setProperty('--nectar-opacity-expanded', String(opExpanded));
+  root.style.setProperty('--nuvoraos-opacity', String(op));
+  root.style.setProperty('--nuvoraos-opacity-expanded', String(opExpanded));
 
   if (mode === 'light') {
     surface = '#f5f5f7';
-    root.style.setProperty('--nectar-bg', `rgba(250, 250, 252, ${op})`);
-    root.style.setProperty('--nectar-bg-expanded', `rgba(245, 245, 248, ${opExpanded})`);
-    root.style.setProperty('--nectar-bg-panel', `rgba(245, 245, 247, ${opPanel})`);
-    root.style.setProperty('--nectar-text', '#1c1c1e');
-    root.style.setProperty('--nectar-text-muted', 'rgba(28, 28, 30, 0.65)');
-    root.style.setProperty('--nectar-border', 'rgba(0, 0, 0, 0.12)');
-    root.style.setProperty('--nectar-group-bg', 'rgba(0, 0, 0, 0.05)');
-    root.style.setProperty('--nectar-accent', '#007aff');
-    root.style.setProperty('--nectar-scrollbar-thumb', 'rgba(0, 0, 0, 0.15)');
+    root.style.setProperty('--nuvoraos-bg', `rgba(250, 250, 252, ${op})`);
+    root.style.setProperty('--nuvoraos-bg-expanded', `rgba(245, 245, 248, ${opExpanded})`);
+    root.style.setProperty('--nuvoraos-bg-panel', `rgba(245, 245, 247, ${opPanel})`);
+    root.style.setProperty('--nuvoraos-text', '#1c1c1e');
+    root.style.setProperty('--nuvoraos-text-muted', 'rgba(28, 28, 30, 0.65)');
+    root.style.setProperty('--nuvoraos-border', 'rgba(0, 0, 0, 0.12)');
+    root.style.setProperty('--nuvoraos-group-bg', 'rgba(0, 0, 0, 0.05)');
+    root.style.setProperty('--nuvoraos-accent', '#007aff');
+    root.style.setProperty('--nuvoraos-scrollbar-thumb', 'rgba(0, 0, 0, 0.15)');
     root.classList.add('light-mode');
     root.classList.remove('dark-mode');
     root.classList.add('theme-light');
@@ -273,15 +285,15 @@ export async function applyTheme(
     const isLight = brightness > 0.55;
     surface = finalBgColor;
 
-    root.style.setProperty('--nectar-bg', hexToRgba(finalBgColor, op));
-    root.style.setProperty('--nectar-bg-expanded', hexToRgba(finalBgColor, opExpanded));
-    root.style.setProperty('--nectar-bg-panel', hexToRgba(finalBgColor, opPanel));
-    root.style.setProperty('--nectar-text', isLight ? '#1c1c1e' : '#ffffff');
-    root.style.setProperty('--nectar-text-muted', isLight ? 'rgba(28, 28, 30, 0.65)' : 'rgba(255, 255, 255, 0.65)');
-    root.style.setProperty('--nectar-border', isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)');
-    root.style.setProperty('--nectar-group-bg', isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.04)');
-    root.style.setProperty('--nectar-accent', customColor);
-    root.style.setProperty('--nectar-scrollbar-thumb', isLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.15)');
+    root.style.setProperty('--nuvoraos-bg', hexToRgba(finalBgColor, op));
+    root.style.setProperty('--nuvoraos-bg-expanded', hexToRgba(finalBgColor, opExpanded));
+    root.style.setProperty('--nuvoraos-bg-panel', hexToRgba(finalBgColor, opPanel));
+    root.style.setProperty('--nuvoraos-text', isLight ? '#1c1c1e' : '#ffffff');
+    root.style.setProperty('--nuvoraos-text-muted', isLight ? 'rgba(28, 28, 30, 0.65)' : 'rgba(255, 255, 255, 0.65)');
+    root.style.setProperty('--nuvoraos-border', isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)');
+    root.style.setProperty('--nuvoraos-group-bg', isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.04)');
+    root.style.setProperty('--nuvoraos-accent', customColor);
+    root.style.setProperty('--nuvoraos-scrollbar-thumb', isLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.15)');
     root.classList.add('theme-custom');
     root.classList.remove('theme-light', 'theme-dark', 'theme-adaptive');
     if (isLight) {
@@ -294,6 +306,7 @@ export async function applyTheme(
   } else if (mode === 'adaptive') {
     try {
       const accentHex = await invoke<string>('get_system_accent_color');
+      if (gen !== themeGeneration) return;
       const hsl = hexToHsl(accentHex);
       hsl.s = saturation * 100;
       hsl.l = brightness * 100;
@@ -301,15 +314,15 @@ export async function applyTheme(
       const isLight = brightness > 0.55;
       surface = finalBgColor;
 
-      root.style.setProperty('--nectar-bg', hexToRgba(finalBgColor, op));
-      root.style.setProperty('--nectar-bg-expanded', hexToRgba(finalBgColor, opExpanded));
-      root.style.setProperty('--nectar-bg-panel', hexToRgba(finalBgColor, opPanel));
-      root.style.setProperty('--nectar-text', isLight ? '#1c1c1e' : '#ffffff');
-      root.style.setProperty('--nectar-text-muted', isLight ? 'rgba(28, 28, 30, 0.65)' : 'rgba(255, 255, 255, 0.65)');
-      root.style.setProperty('--nectar-border', isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)');
-      root.style.setProperty('--nectar-group-bg', isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.04)');
-      root.style.setProperty('--nectar-accent', accentHex);
-      root.style.setProperty('--nectar-scrollbar-thumb', isLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.15)');
+      root.style.setProperty('--nuvoraos-bg', hexToRgba(finalBgColor, op));
+      root.style.setProperty('--nuvoraos-bg-expanded', hexToRgba(finalBgColor, opExpanded));
+      root.style.setProperty('--nuvoraos-bg-panel', hexToRgba(finalBgColor, opPanel));
+      root.style.setProperty('--nuvoraos-text', isLight ? '#1c1c1e' : '#ffffff');
+      root.style.setProperty('--nuvoraos-text-muted', isLight ? 'rgba(28, 28, 30, 0.65)' : 'rgba(255, 255, 255, 0.65)');
+      root.style.setProperty('--nuvoraos-border', isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)');
+      root.style.setProperty('--nuvoraos-group-bg', isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.04)');
+      root.style.setProperty('--nuvoraos-accent', accentHex);
+      root.style.setProperty('--nuvoraos-scrollbar-thumb', isLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.15)');
       root.classList.add('theme-adaptive');
       root.classList.remove('theme-light', 'theme-dark', 'theme-custom');
       if (isLight) {
@@ -325,15 +338,15 @@ export async function applyTheme(
     }
   } else {
     // default/dark
-    root.style.setProperty('--nectar-bg', `rgba(0, 0, 0, ${op})`);
-    root.style.setProperty('--nectar-bg-expanded', `rgba(0, 0, 0, ${opExpanded})`);
-    root.style.setProperty('--nectar-bg-panel', `rgba(0, 0, 0, ${opPanel})`);
-    root.style.setProperty('--nectar-text', '#ffffff');
-    root.style.setProperty('--nectar-text-muted', 'rgba(255, 255, 255, 0.6)');
-    root.style.setProperty('--nectar-border', 'rgba(255, 255, 255, 0.1)');
-    root.style.setProperty('--nectar-group-bg', 'rgba(255, 255, 255, 0.04)');
-    root.style.setProperty('--nectar-accent', '#007aff');
-    root.style.setProperty('--nectar-scrollbar-thumb', 'rgba(255, 255, 255, 0.1)');
+    root.style.setProperty('--nuvoraos-bg', `rgba(0, 0, 0, ${op})`);
+    root.style.setProperty('--nuvoraos-bg-expanded', `rgba(0, 0, 0, ${opExpanded})`);
+    root.style.setProperty('--nuvoraos-bg-panel', `rgba(0, 0, 0, ${opPanel})`);
+    root.style.setProperty('--nuvoraos-text', '#ffffff');
+    root.style.setProperty('--nuvoraos-text-muted', 'rgba(255, 255, 255, 0.6)');
+    root.style.setProperty('--nuvoraos-border', 'rgba(255, 255, 255, 0.1)');
+    root.style.setProperty('--nuvoraos-group-bg', 'rgba(255, 255, 255, 0.04)');
+    root.style.setProperty('--nuvoraos-accent', '#007aff');
+    root.style.setProperty('--nuvoraos-scrollbar-thumb', 'rgba(255, 255, 255, 0.1)');
     root.classList.add('dark-mode');
     root.classList.remove('light-mode');
     root.classList.add('theme-dark');
@@ -354,30 +367,47 @@ export async function applyTheme(
 // `backdrop`: this window draws the notch or dock, which show the wallpaper in the glass styles.
 export function initTheme(options: { backdrop?: boolean } = {}) {
   if (options.backdrop) enableBackdrop();
-  const syncMode = localStorage.getItem('nectar-theme-mode') || 'dark';
-  const syncColor = localStorage.getItem('nectar-theme-color') || '#007aff';
-  const syncOpacityVal = localStorage.getItem('nectar-theme-opacity');
-  const syncOpacity = syncOpacityVal !== null ? parseFloat(syncOpacityVal) : 0.80;
-  const syncSaturationVal = localStorage.getItem('nectar-theme-saturation');
+  // GPU-less compositing (nuvoraos-ram-ultra) needs the cheap surfaces from the
+  // first paint; waiting for load_settings would flash the blurred version.
+  applyGpuOffMode(localStorage.getItem('nuvoraos-ram-ultra') === 'true');
+  const syncMode = localStorage.getItem('nuvoraos-theme-mode') || 'dark';
+  const syncColor = localStorage.getItem('nuvoraos-theme-color') || '#007aff';
+  const syncOpacityVal = localStorage.getItem('nuvoraos-theme-opacity');
+  const syncOpacity = syncOpacityVal !== null ? parseFloat(syncOpacityVal) : 0.6;
+  const syncSaturationVal = localStorage.getItem('nuvoraos-theme-saturation');
   const syncSaturation = syncSaturationVal !== null ? parseFloat(syncSaturationVal) : 0.50;
-  const syncBrightnessVal = localStorage.getItem('nectar-theme-brightness');
+  const syncBrightnessVal = localStorage.getItem('nuvoraos-theme-brightness');
   const syncBrightness = syncBrightnessVal !== null ? parseFloat(syncBrightnessVal) : 0.15;
 
   // Fast synchronous draw using cached localStorage
   applyTheme(syncMode, syncColor, syncOpacity, syncSaturation, syncBrightness);
 
   // Sync settings.json in background to avoid flickers
+  const preHydrated = new Map<string, string | null>();
+  const styleKeys = ['nuvoraos-theme-accent', 'nuvoraos-theme-accent-color', 'nuvoraos-theme-style', 'nuvoraos-glass-wallpaper', 'nuvoraos-legacy-mode'];
+  for (const key of styleKeys) {
+    preHydrated.set(key, localStorage.getItem(key));
+  }
   invoke<Record<string, any>>('load_settings').then((settings) => {
-    const mode = settings['nectar-theme-mode'] ? String(settings['nectar-theme-mode']) : syncMode;
-    const color = settings['nectar-theme-color'] ? String(settings['nectar-theme-color']) : syncColor;
-    const opacityVal = settings['nectar-theme-opacity'] ? parseFloat(String(settings['nectar-theme-opacity'])) : syncOpacity;
-    const saturationVal = settings['nectar-theme-saturation'] ? parseFloat(String(settings['nectar-theme-saturation'])) : syncSaturation;
-    const brightnessVal = settings['nectar-theme-brightness'] ? parseFloat(String(settings['nectar-theme-brightness'])) : syncBrightness;
+    hydrateStorageFromSettings(settings);
+    const ramUltra = settings['nuvoraos-ram-ultra'];
+    applyGpuOffMode(ramUltra === true || ramUltra === 'true');
+    const mode = settings['nuvoraos-theme-mode'] ? String(settings['nuvoraos-theme-mode']) : syncMode;
+    const color = settings['nuvoraos-theme-color'] ? String(settings['nuvoraos-theme-color']) : syncColor;
+    const readSettingNum = (key: string, fallback: number) => {
+      const raw = settings[key];
+      if (raw === undefined || raw === null || raw === '') return fallback;
+      const n = parseFloat(String(raw));
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const opacityVal = readSettingNum('nuvoraos-theme-opacity', syncOpacity);
+    const saturationVal = readSettingNum('nuvoraos-theme-saturation', syncSaturation);
+    const brightnessVal = readSettingNum('nuvoraos-theme-brightness', syncBrightness);
 
     let styleOrAccentChanged = false;
-    for (const key of ['nectar-theme-accent', 'nectar-theme-accent-color', 'nectar-theme-style', 'nectar-glass-wallpaper', 'nectar-legacy-mode']) {
+    for (const key of styleKeys) {
       const val = settings[key];
-      if (val !== undefined && val !== null && String(val) !== localStorage.getItem(key)) {
+      if (val !== undefined && val !== null && String(val) !== preHydrated.get(key)) {
         localStorage.setItem(key, String(val));
         styleOrAccentChanged = true;
       }
@@ -391,57 +421,68 @@ export function initTheme(options: { backdrop?: boolean } = {}) {
       brightnessVal !== syncBrightness ||
       styleOrAccentChanged
     ) {
-      localStorage.setItem('nectar-theme-mode', mode);
-      localStorage.setItem('nectar-theme-color', color);
-      localStorage.setItem('nectar-theme-opacity', String(opacityVal));
-      localStorage.setItem('nectar-theme-saturation', String(saturationVal));
-      localStorage.setItem('nectar-theme-brightness', String(brightnessVal));
+      localStorage.setItem('nuvoraos-theme-mode', mode);
+      localStorage.setItem('nuvoraos-theme-color', color);
+      localStorage.setItem('nuvoraos-theme-opacity', String(opacityVal));
+      localStorage.setItem('nuvoraos-theme-saturation', String(saturationVal));
+      localStorage.setItem('nuvoraos-theme-brightness', String(brightnessVal));
       applyTheme(mode, color, opacityVal, saturationVal, brightnessVal);
     }
   }).catch(console.error);
 
   // Helper: read all theme values from localStorage and apply
   const applyThemeFromStorage = () => {
-    const mode = localStorage.getItem('nectar-theme-mode') || 'dark';
-    const color = localStorage.getItem('nectar-theme-color') || '#007aff';
-    const opacity = parseFloat(localStorage.getItem('nectar-theme-opacity') || '0.80');
-    const saturation = parseFloat(localStorage.getItem('nectar-theme-saturation') || '0.50');
-    const brightness = parseFloat(localStorage.getItem('nectar-theme-brightness') || '0.15');
+    const mode = localStorage.getItem('nuvoraos-theme-mode') || 'dark';
+    const color = localStorage.getItem('nuvoraos-theme-color') || '#007aff';
+    const num = (key: string, fallback: number) => {
+      const parsed = parseFloat(localStorage.getItem(key) ?? '');
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+    const opacity = num('nuvoraos-theme-opacity', 0.6);
+    const saturation = num('nuvoraos-theme-saturation', 0.5);
+    const brightness = num('nuvoraos-theme-brightness', 0.15);
     applyTheme(mode, color, opacity, saturation, brightness);
   };
 
-  const nectarThemeKeys = [
-    'nectar-theme-mode',
-    'nectar-theme-color',
-    'nectar-theme-opacity',
-    'nectar-theme-saturation',
-    'nectar-theme-brightness',
-    'nectar-theme-accent',
-    'nectar-theme-accent-color',
-    'nectar-theme-style',
-    'nectar-glass-wallpaper',
-    'nectar-legacy-mode',
-    'nectar-scale',
+  const nuvoraosThemeKeys = [
+    'nuvoraos-theme-mode',
+    'nuvoraos-theme-color',
+    'nuvoraos-theme-opacity',
+    'nuvoraos-theme-saturation',
+    'nuvoraos-theme-brightness',
+    'nuvoraos-theme-accent',
+    'nuvoraos-theme-accent-color',
+    'nuvoraos-theme-style',
+    'nuvoraos-glass-wallpaper',
+    'nuvoraos-legacy-mode',
+    'nuvoraos-scale',
   ];
 
   // Listen to setting changes broadcasted from settings window
   // (localStorage sync is handled by saveAndLocal in Settings.tsx; we just apply the theme)
   const settingsPromise = listen<{ key: string; value: any }>('settings-changed', (event) => {
-    const { key } = event.payload;
-    if (nectarThemeKeys.includes(key)) {
+    const { key, value } = event.payload;
+    if (nuvoraosThemeKeys.includes(key)) {
+      // WebView2 windows keep separate in-memory localStorage copies, so this
+      // listener may run before the one in useSettingsSync mirrors the value.
+      // Write it here first, then apply: otherwise the theme reads the old
+      // localStorage and a style/accent change does nothing until restart.
+      if (value !== null && value !== undefined) {
+        try { localStorage.setItem(key, String(value)); } catch { /* storage unavailable */ }
+      }
       applyThemeFromStorage();
     }
   });
 
   // Windows sends this for accent and other system setting changes
   const accentPromise = listen<string>('system-accent-changed', () => {
-    const currentMode = localStorage.getItem('nectar-theme-mode') || 'dark';
+    const currentMode = localStorage.getItem('nuvoraos-theme-mode') || 'dark';
     if (
       currentMode === 'adaptive' ||
       currentMode === 'auto' ||
-      localStorage.getItem('nectar-theme-accent') === 'system' ||
-      localStorage.getItem('nectar-theme-style') === 'material' ||
-      usesBackdrop(localStorage.getItem('nectar-theme-style'))
+      localStorage.getItem('nuvoraos-theme-accent') === 'system' ||
+      localStorage.getItem('nuvoraos-theme-style') === 'material' ||
+      usesBackdrop(localStorage.getItem('nuvoraos-theme-style'))
     ) {
       applyThemeFromStorage();
     }
@@ -449,20 +490,25 @@ export function initTheme(options: { backdrop?: boolean } = {}) {
 
   // The wallpaper backdrop is lined up with the window's place on its monitor
   const monitorsPromise = listen('monitors-changed', () => {
-    if (usesBackdrop(localStorage.getItem('nectar-theme-style'))) applyThemeFromStorage();
+    if (usesBackdrop(localStorage.getItem('nuvoraos-theme-style'))) applyThemeFromStorage();
   });
 
   // Follow Windows light/dark in auto mode
   const onSchemeChange = () => {
-    if ((localStorage.getItem('nectar-theme-mode') || 'dark') === 'auto') applyThemeFromStorage();
+    if ((localStorage.getItem('nuvoraos-theme-mode') || 'dark') === 'auto') applyThemeFromStorage();
   };
   darkScheme?.addEventListener('change', onSchemeChange);
 
   // Listen to external edits (e.g. settings.json edited outside the app)
   // localStorage sync is handled by useSettingsSync hook; we just apply the theme
   const externalPromise = listen<{ key: string; value: any }>('settings-external-changed', (event) => {
-    const { key } = event.payload;
-    if (nectarThemeKeys.includes(key)) {
+    const { key, value } = event.payload;
+    if (nuvoraosThemeKeys.includes(key)) {
+      if (value !== null && value !== undefined) {
+        try { localStorage.setItem(key, String(value)); } catch { /* storage unavailable */ }
+      } else {
+        try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+      }
       applyThemeFromStorage();
     }
   });
@@ -473,5 +519,7 @@ export function initTheme(options: { backdrop?: boolean } = {}) {
     externalPromise.then(f => f());
     monitorsPromise.then(f => f());
     darkScheme?.removeEventListener('change', onSchemeChange);
+    const root = document.documentElement;
+    clearBackdrop(root);
   };
 }

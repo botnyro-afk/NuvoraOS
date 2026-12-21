@@ -13,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Bell, BatteryCharging, Bluetooth, ChevronUp, Moon, PanelBottom, PanelTop, RotateCcw, RotateCw, Settings, Sun, Volume2, Wifi, X } from "lucide-react";
+import { Bell, BatteryCharging, Bluetooth, ChevronUp, Moon, PanelBottom, PanelTop, RotateCcw, Settings, Sun, Volume2, Wifi, X } from "lucide-react";
 import type { ComponentType } from "react";
 import { resolveCcLayout, type CcKind, type CcLayout } from "../panelOrder";
 import { useT } from "../i18n";
@@ -30,7 +30,6 @@ const ITEMS: Record<string, { kind: CcKind; icon: Icon }> = {
   tray: { kind: "buttons", icon: ChevronUp },
   notifications: { kind: "buttons", icon: Bell },
   settings: { kind: "buttons", icon: Settings },
-  restart: { kind: "buttons", icon: RotateCw },
   volume: { kind: "sliders", icon: Volume2 },
   brightness: { kind: "sliders", icon: Sun },
 };

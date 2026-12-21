@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use windows::core::Interface;
 use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
@@ -15,57 +16,24 @@ use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::Win32::System::WinRT::Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess};
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 
-fn windows_build_number() -> Option<u32> {
-    use windows::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ};
-    use windows::core::PCWSTR;
-    unsafe {
-        let key_path: Vec<u16> = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion".encode_utf16().chain(std::iter::once(0)).collect();
-        let value_name: Vec<u16> = "CurrentBuildNumber".encode_utf16().chain(std::iter::once(0)).collect();
-
-        let mut hkey = windows::Win32::System::Registry::HKEY::default();
-        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(key_path.as_ptr()), Some(0), KEY_READ, &mut hkey).is_err() {
-            return None;
-        }
-
-        let mut buf = [0u16; 32];
-        let mut size = (buf.len() * 2) as u32;
-        let mut kind = REG_SZ;
-
-        let result = RegQueryValueExW(
-            hkey,
-            PCWSTR(value_name.as_ptr()),
-            None,
-            Some(&mut kind),
-            Some(buf.as_mut_ptr() as *mut u8),
-            Some(&mut size),
-        );
-
-        let _ = RegCloseKey(hkey);
-
-        if result.is_err() {
-            return None;
-        }
-
-        let unit_count = (size as usize / 2).min(buf.len());
-        let s = String::from_utf16_lossy(&buf[..unit_count]);
-        s.trim_end_matches('\0').trim().parse::<u32>().ok()
-    }
-}
+/// Set once `SetIsBorderRequired(false)` is refused. Without the border-free
+/// capability every capture attempt would flash a yellow frame, so the API is
+/// skipped entirely from then on and callers use PrintWindow instead.
+static BORDER_CAPABILITY_MISSING: AtomicBool = AtomicBool::new(false);
 
 pub fn capture_window_bgra(hwnd: HWND) -> Option<(Vec<u8>, u32, u32)> {
-    // Never capture fullscreen windows (games/videos) — starting a WGC session
-    // forces DWM out of independent/exclusive flip and can flash a yellow border.
-    if crate::utils::is_window_fullscreen(hwnd) {
+    if BORDER_CAPABILITY_MISSING.load(Ordering::Relaxed) {
         return None;
     }
-
-    // SetIsBorderRequired(false) was added in Windows 10 21H1/Server 2022 / Windows 11 (build >= 20348).
-    // Earlier builds cannot suppress the yellow capture border at all.
-    let build = windows_build_number().unwrap_or(0);
-    if build < 20348 {
+    // Windows 10 draws the yellow "this window is being captured" frame around
+    // every WGC session and offers no way to switch it off: `IsBorderRequired`
+    // only exists on Windows 11 (22H2+). Skipping WGC here is what actually
+    // stops the flash on alt-tab for Windows 10 users; the PrintWindow path
+    // (PW_RENDERFULLCONTENT) plus the screen-copy fallback still produces a
+    // preview, just without asking DWM to composite the window into our pool.
+    if !crate::utils::is_windows_11() {
         return None;
     }
-
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         if !GraphicsCaptureSession::IsSupported().ok()? {
@@ -99,29 +67,34 @@ pub fn capture_window_bgra(hwnd: HWND) -> Option<(Vec<u8>, u32, u32)> {
 
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&d3d, DirectXPixelFormat::B8G8R8A8UIntNormalized, 1, size).ok()?;
         let session = pool.CreateCaptureSession(&item).ok()?;
-
         let _ = session.SetIsCursorCaptureEnabled(false);
-        // Abort capture if the yellow border cannot be suppressed on this system/window.
-        if session.SetIsBorderRequired(false).is_err() {
+        // Windows 11 draws a bright yellow border around every captured window.
+        // Hiding it needs the graphicsCapture capability; when that is missing
+        // the call fails and the border would flash on screen every time a
+        // preview is taken (very visible on alt-tab). In that case give up on
+        // this API entirely and let the caller fall back to PrintWindow, which
+        // never draws anything.
+        //
+        // Windows 10 has no capture border at all and does not implement
+        // `SetIsBorderRequired`, so the call fails there even though nothing
+        // would be drawn. Treating that failure as "capability missing"
+        // disabled WGC on every Windows 10 machine, and the PrintWindow
+        // fallback returns a black frame for GPU-composited windows - which is
+        // why dock previews showed an empty box. Only a failure on Windows 11
+        // means the capability is really absent.
+        if session.SetIsBorderRequired(false).is_err() && crate::utils::is_windows_11() {
+            BORDER_CAPABILITY_MISSING.store(true, Ordering::Relaxed);
             let _ = session.Close();
             let _ = pool.Close();
             return None;
         }
-        if session.StartCapture().is_err() {
-            let _ = session.Close();
-            let _ = pool.Close();
-            return None;
-        }
+        session.StartCapture().ok()?;
 
-        let mut frame = None;
-        for _ in 0..25 {
-            if let Ok(f) = pool.TryGetNextFrame() {
-                frame = Some(f);
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let result = frame.and_then(|frame| {
+        // The first frame a capture session delivers is often still blank (the
+        // compositor has not produced content yet). Waiting for a painted frame
+        // instead of grabbing whatever arrives first is what makes the dock
+        // preview show the real window instead of a plain dark rectangle.
+        let read_frame = |frame: windows::Graphics::Capture::Direct3D11CaptureFrame| -> Option<(Vec<u8>, u32, u32)> {
             let content = frame.ContentSize().ok()?;
             let texture: ID3D11Texture2D = frame.Surface().ok()?.cast::<IDirect3DDxgiInterfaceAccess>().ok()?.GetInterface().ok()?;
             let mut desc = D3D11_TEXTURE2D_DESC::default();
@@ -146,7 +119,22 @@ pub fn capture_window_bgra(hwnd: HWND) -> Option<(Vec<u8>, u32, u32)> {
             }
             context.Unmap(&staging, 0);
             Some((out, width, height))
-        });
+        };
+
+        let deadline = std::time::Instant::now() + Duration::from_millis(700);
+        let mut result = None;
+        while std::time::Instant::now() < deadline {
+            if let Ok(frame) = pool.TryGetNextFrame() {
+                if let Some((pixels, w, h)) = read_frame(frame) {
+                    let painted = crate::utils::mostly_painted(&pixels);
+                    result = Some((pixels, w, h));
+                    if painted {
+                        break;
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
         let _ = session.Close();
         let _ = pool.Close();
         result

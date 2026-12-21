@@ -151,7 +151,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 24%;
+  border-radius: 50%;
   background: radial-gradient(circle, rgba(0, 122, 255, 0.28) 0%, rgba(0, 122, 255, 0) 70%);
   margin-bottom: 4px;
 }
@@ -194,6 +194,14 @@ p {
 
 .muted {
   color: rgba(255, 255, 255, 0.6);
+}
+
+.installer-legal {
+  margin: 0 0 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.42);
 }
 
 .spacer {
@@ -520,34 +528,6 @@ p {
   font-size: 10.5px;
   margin-top: 10px;
   line-height: 1.4;
-}
-
-.hello-screen {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.hello-word {
-  font-size: 56px;
-  font-weight: 650;
-  letter-spacing: -1.5px;
-  line-height: 1.1;
-  color: #ffffff;
-  text-shadow: 0 6px 40px rgba(160, 120, 255, 0.35);
-  will-change: opacity, filter, transform;
-}
-
-.hello-brand {
-  font-size: 11px;
-  letter-spacing: 7px;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.35);
 }
 
 @media (max-height: 520px) {

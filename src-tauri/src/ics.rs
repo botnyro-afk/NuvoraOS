@@ -372,7 +372,7 @@ fn parse_duration_ms(value: &str) -> Option<i64> {
             'W' | 'D' | 'H' | 'M' | 'S' => {
                 let n: i64 = digits.parse().ok()?;
                 digits.clear();
-                total += n * match (c, in_time) {
+                let unit = match (c, in_time) {
                     ('W', _) => 7 * DAY_MS,
                     ('D', _) => DAY_MS,
                     ('H', _) => 3_600_000,
@@ -380,6 +380,7 @@ fn parse_duration_ms(value: &str) -> Option<i64> {
                     ('S', _) => 1000,
                     _ => return None,
                 };
+                total = total.checked_add(n.checked_mul(unit)?)?;
             }
             _ => return None,
         }

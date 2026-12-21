@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "NuvoraOS",
-  "version": "1.0.3",
-  "identifier": "com.nuvoraos.app",
+  "version": "1.20.34",
+  "identifier": "com.fruyorsan.nuvoraos",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "bun run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -14,13 +14,12 @@
       {
         "label": "main",
         "title": "NuvoraOS",
-        "width": 1920,
+        "width": 760,
         "height": 420,
         "x": 0,
         "y": 0,
         "decorations": false,
         "transparent": true,
-        "backgroundColor": "#00000000",
         "resizable": false,
         "maximizable": false,
         "minimizable": false,
@@ -37,13 +36,31 @@
         "label": "overlay",
         "title": "Overlay",
         "url": "overlay.html",
-        "width": 1920,
-        "height": 1080,
+        "width": 1,
+        "height": 1,
         "x": 0,
         "y": 0,
         "decorations": false,
         "transparent": true,
-        "backgroundColor": "#00000000",
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "focus": false,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false
+      },
+      {
+        "label": "pet",
+        "title": "NuvoraOS Pet",
+        "url": "pet.html",
+        "width": 1,
+        "height": 1,
+        "decorations": false,
+        "transparent": true,
         "resizable": false,
         "maximizable": false,
         "minimizable": false,
@@ -60,12 +77,11 @@
         "title": "NuvoraOS Dock",
         "url": "dock.html",
         "width": 1920,
-        "height": 600,
+        "height": 420,
         "x": 0,
-        "y": 480,
+        "y": 660,
         "decorations": false,
         "transparent": true,
-        "backgroundColor": "#00000000",
         "resizable": false,
         "maximizable": false,
         "minimizable": false,
@@ -75,54 +91,54 @@
         "focus": false,
         "skipTaskbar": true,
         "shadow": false,
-        "visible": false
-      },
-      {
-        "label": "pet",
-        "title": "Bongo Cat",
-        "url": "pet.html",
-        "width": 260,
-        "height": 260,
-        "x": 0,
-        "y": 0,
-        "decorations": false,
-        "transparent": true,
-        "backgroundColor": "#00000000",
-        "resizable": false,
-        "maximizable": false,
-        "minimizable": false,
-        "closable": false,
-        "alwaysOnTop": true,
-        "focus": false,
-        "skipTaskbar": true,
-        "shadow": false,
         "visible": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com https://ipapi.co https://freeipapi.com https://ipwho.is https://get.geojs.io"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://ipwho.is https://get.geojs.io https://botnyro-afk.github.io"
     }
   },
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "targets": "all",
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns",
+      "icons/icon.png",
       "icons/icon.ico"
     ],
     "windows": {
       "nsis": {
-        "installMode": "both",
+        "installMode": "currentUser",
         "headerImage": "../installer/assets/header.bmp",
         "sidebarImage": "../installer/assets/sidebar.bmp",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
-        "installerHooks": "../installer/build/installer.nsh"
+        "installerHooks": "../installer/build/installer.nsh",
+        "displayLanguageSelector": true,
+        "languages": [
+          "English",
+          "Turkish",
+          "German",
+          "French",
+          "Spanish",
+          "Italian",
+          "PortugueseBR",
+          "Russian",
+          "Ukrainian",
+          "Japanese",
+          "Korean",
+          "SimpChinese",
+          "Arabic",
+          "Indonesian",
+          "Dutch",
+          "Polish"
+        ]
       }
     }
   },
@@ -135,7 +151,7 @@
       "endpoints": [
         "https://github.com/botnyro-afk/NuvoraOS/releases/latest/download/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdCRDNCNTdERkNFNEMwQkQKUldTOXdPVDhmYlhUZXpRYXJ3WnJaZkd6OVRvZEdjb0szUWs4cENLT1ZJR0cwdHMvV0IxZXFCZy8K"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY2OUY5RUVFRThGMzMwQzIKUldUQ01QUG83cDZmWmtJdis1MWRvbm8wbE80cDVEYTJMY0h3Nk15WnNzSFV0VVZ4ZUNjZ1BaY1oK"
     }
   }
 }

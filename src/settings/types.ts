@@ -1,9 +1,8 @@
 import type { ComponentType, SVGProps } from "react";
 
-export interface WidgetConfig {
-  left: string[];
-  right: string[];
-}
+// One definition, shared with the notch and the widget picker (see
+// `widgetCatalog.ts`) so the three copies cannot drift apart.
+export type { WidgetConfig } from "../widgetCatalog";
 
 export interface MonitorInfo {
   id: string;
@@ -17,7 +16,7 @@ export interface MonitorInfo {
 
 export type MonitorMode = "primary" | "all" | "specific";
 
-export type SettingsTab = "general" | "appearance" | "notch" | "dock" | "overlays" | "snow" | "pet" | "cleaner" | "about" | "diagnostics" | "calendar-sync";
+export type SettingsTab = "general" | "appearance" | "store" | "notch" | "dock" | "overlays" | "about" | "calendar-sync";
 
 export interface SettingRowProps {
   icon: ComponentType<SVGProps<SVGSVGElement> & { size?: number; strokeWidth?: number }>;

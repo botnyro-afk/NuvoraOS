@@ -1,185 +1,290 @@
-import { isLinux } from './platform';
-import { StrictMode, useState, useEffect, type ComponentType } from "react";
+import { StrictMode, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { Effect, EffectState } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { Settings, Palette, PanelTop, Monitor, Layers, Info, Bug, Snowflake, Cat } from "lucide-react";
+import { listen, emit } from "@tauri-apps/api/event";
+import { Settings, Palette, ShoppingBag, PanelTop, Monitor, Layers, Info } from "lucide-react";
 import { WindowControls } from "./components/WindowControls";
 import {
   useSettings,
   GeneralTab,
   AppearanceTab,
+  StoreTab,
   NotchTab,
   CalendarSyncPage,
   DockTab,
   OverlaysTab,
-  CleanerTab,
   AboutTab,
-  DiagnosticsTab,
-  ProLicenseModal,
 } from "./settings/index";
-import { SnowTab } from "./settings/SnowTab";
-import { PetTab } from "./settings/PetTab";
-import { DEFAULT_SNOW_SETTINGS, type SnowSettings } from "./components/SnowEffect";
-import { RobotIcon } from "./components/RobotSvg";
 import type { SettingsTab } from "./settings/index";
-import { useLicense } from "./license";
 import { initTheme } from "./theme";
+import { initUiFont } from "./uiFont";
+import { useNuvoraOSLogo } from "./nuvoraosLogo";
 import { useT } from "./i18n";
-import { SettingsSearchBox, SearchResults, useSearchHits } from "./settings/SettingsSearch";
-import type { SearchEntry } from "./settings/searchIndex";
 import "./Settings.css";
 
-const appWindow = getCurrentWebviewWindow();
+type TabGroupId = "core" | "surfaces" | "system";
 
-const TABS: { id: SettingsTab; labelKey: string; icon: ComponentType<{ size?: number; strokeWidth?: number }> }[] = [
-  { id: "general", labelKey: "tabs.general", icon: Settings },
-  { id: "appearance", labelKey: "tabs.appearance", icon: Palette },
-  { id: "notch", labelKey: "tabs.notch", icon: PanelTop },
-  { id: "dock", labelKey: "tabs.dock", icon: Monitor },
-  { id: "overlays", labelKey: "tabs.overlays", icon: Layers },
-  { id: "snow", labelKey: "tabs.snow", icon: Snowflake },
-  { id: "pet", labelKey: "tabs.pet", icon: Cat },
-  { id: "cleaner", labelKey: "tabs.cleaner", icon: RobotIcon },
-  { id: "about", labelKey: "tabs.about", icon: Info },
-  { id: "diagnostics", labelKey: "tabs.diagnostics", icon: Bug },
+const TABS: { id: SettingsTab; labelKey: string; group: TabGroupId; icon: typeof Settings }[] = [
+  { id: "general", labelKey: "tabs.general", group: "core", icon: Settings },
+  { id: "appearance", labelKey: "tabs.appearance", group: "core", icon: Palette },
+  { id: "store", labelKey: "tabs.store", group: "core", icon: ShoppingBag },
+  { id: "notch", labelKey: "tabs.notch", group: "surfaces", icon: PanelTop },
+  { id: "dock", labelKey: "tabs.dock", group: "surfaces", icon: Monitor },
+  { id: "overlays", labelKey: "tabs.overlays", group: "surfaces", icon: Layers },
+  { id: "about", labelKey: "tabs.about", group: "system", icon: Info },
+];
+
+const TAB_GROUPS: TabGroupId[] = ["core", "surfaces", "system"];
+
+const SEARCH_INDEX: { tab: SettingsTab; labelTr: string; labelEn: string; keywords: string }[] = [
+  { tab: "general", labelTr: "Başlangıç ve Dil", labelEn: "Startup & Language", keywords: "startup language dil türkçe english autostart performance perf fps oyun game" },
+  { tab: "general", labelTr: "Performans ve FPS", labelEn: "Performance & FPS", keywords: "fps gpu hardware acceleration perf lite cpu güç power" },
+  { tab: "appearance", labelTr: "Tema ve Cam Stili", labelEn: "Theme & Surface Style", keywords: "theme dark light frosted liquid material solid color renk saydamlık opacity göz eye mascot çentik" },
+  { tab: "appearance", labelTr: "Mevsim Efekti (Kar / Sarmaşık / Yaprak / Çiçek)", labelEn: "Seasonal Effect (Snow / Ivy / Autumn / Blossom)", keywords: "season mevsim kar snow buz icicle yağmur rain sarmaşık ivy yaprak autumn sonbahar çiçek blossom" },
+  { tab: "appearance", labelTr: "Vurgu Rengi ve Ölçek", labelEn: "Accent Colour & Scale", keywords: "accent vurgu color renk scale ölçek corners köşe saturation brightness" },
+  { tab: "store", labelTr: "Mağaza ve Lisans", labelEn: "Store & Licence", keywords: "store shop buy purchase license licence key polar theme pet premium mağaza satın lisans anahtar tema" },
+  { tab: "notch", labelTr: "Çentik Modu ve Medya", labelEn: "Notch Mode & Media", keywords: "notch çentik media müzik spotify battery pil notes notlar timer" },
+  { tab: "notch", labelTr: "Takvim Senkronizasyonu", labelEn: "Calendar Sync", keywords: "calendar takvim event etkinlik google sync" },
+  { tab: "dock", labelTr: "Dock Davranışı ve Simgeler", labelEn: "Dock Behaviour & Icons", keywords: "dock taskbar simge icon shortcut kısayol hide gizle magnify büyütme monitor" },
+  { tab: "overlays", labelTr: "Ses ve Parlaklık Bindirmeleri", labelEn: "Volume & Brightness Overlays", keywords: "overlay bindirme volume ses brightness parlaklık hud edge" },
+  { tab: "about", labelTr: "Sürüm, Yedekleme ve Sıfırlama", labelEn: "Version, Backup & Reset", keywords: "about hakkında version sürüm update güncelleme export import yedek reset sıfırla uninstall" },
 ];
 
 function SettingsApp() {
   const t = useT();
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
-    const requested = localStorage.getItem("nectar-settings-tab") as SettingsTab | null;
-    if (requested) {
-      localStorage.removeItem("nectar-settings-tab");
-      return requested;
-    }
-    return "general";
-  });
-  const [query, setQuery] = useState("");
-  const [pending, setPending] = useState<string | null>(null);
-  const [proModalOpen, setProModalOpen] = useState(false);
-  const [snowSettings, setSnowSettings] = useState<SnowSettings>(() => {
-    try {
-      const saved = localStorage.getItem("nectar-snow-settings");
-      return saved ? JSON.parse(saved) : DEFAULT_SNOW_SETTINGS;
-    } catch {
-      return DEFAULT_SNOW_SETTINGS;
-    }
-  });
+  const nuvoraosLogo = useNuvoraOSLogo();
+  const [activeTab, setActiveTab] = useState<SettingsTab>("general");
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   const settings = useSettings();
-  const { license, isPro, activate: activateLicense, deactivate: deactivateLicense } = useLicense();
-  const hits = useSearchHits(query);
-
-  const pick = (entry: SearchEntry) => {
-    setQuery("");
-    setActiveTab(entry.tab);
-    setPending(entry.key.startsWith("tabs.") ? null : entry.key);
-  };
-
-  useEffect(() => {
-    if (!pending) return;
-    const label = t(pending);
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries++;
-      window.dispatchEvent(new Event("nectar-settings-reveal"));
-      const row = Array.from(document.querySelectorAll<HTMLElement>(".setting-item, .setting-section-header")).find(
-        (el) => (el.querySelector(".setting-label") ?? el.querySelector("span"))?.textContent?.trim() === label
-      );
-      if (row) {
-        clearInterval(timer);
-        row.scrollIntoView({ block: "center", behavior: "smooth" });
-        row.classList.add("setting-flash");
-        setTimeout(() => row.classList.remove("setting-flash"), 1800);
-        setPending(null);
-      } else if (tries > 20) {
-        clearInterval(timer);
-        setPending(null);
-      }
-    }, 80);
-    return () => clearInterval(timer);
-  }, [pending, activeTab]);
 
   useEffect(() => {
     return initTheme();
   }, []);
 
+  // A dock menu entry deep-links here; wait for the tab to paint, then scroll.
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const id = window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("nuvoraos-open-section", { detail: scrollTarget }));
+      window.setTimeout(() => {
+        document.getElementById(scrollTarget)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+      setScrollTarget(null);
+    }, 180);
+    return () => window.clearTimeout(id);
+  }, [scrollTarget, activeTab]);
+
   useEffect(() => {
     const unlisten = listen<string>("settings-navigate", (e) => {
       if (e.payload === "calendar-sync") setActiveTab("calendar-sync");
-      else if (e.payload === "cleaner") setActiveTab("cleaner");
-      else if (e.payload === "pro") {
-        setActiveTab("about");
-        setProModalOpen(true);
-      } else if (e.payload === "about") {
-        setActiveTab("about");
+      if (e.payload === "store") setActiveTab("store");
+      if (e.payload === "dock-menu") {
+        setActiveTab("dock");
+        setScrollTarget("dock-menu");
       }
     });
+    // A window opened on demand mounts its listener after the opener already
+    // emitted the navigation, so tell anyone waiting that it is safe to send
+    // only after the first frame has actually painted.
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        void emit("settings-ready");
+      });
+    });
     return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
       unlisten.then((fn) => fn());
     };
   }, []);
 
-  useEffect(() => {
-    const preventContext = (e: MouseEvent) => e.preventDefault();
-    document.addEventListener("contextmenu", preventContext as any);
+  const [searchQuery, setSearchQuery] = useState("");
 
-    appWindow.setEffects({ effects: [Effect.Acrylic], state: EffectState.Active, color: [10, 10, 15, 20] }).catch(() => {})
-      .finally(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => invoke("on_demand_window_ready").catch(() => {})));
-    });
+  const resolvedHeadTab = activeTab === "calendar-sync" ? "notch" : activeTab;
+  const activeTabMeta = TABS.find((tab) => tab.id === resolvedHeadTab) ?? TABS[0];
+  const ActiveTabIcon = activeTabMeta.icon;
+  const isTurkish = t("settings.title") === "Ayarlar";
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const searchResults = normalizedQuery
+    ? SEARCH_INDEX.filter((item) => {
+        const title = (isTurkish ? item.labelTr : item.labelEn).toLowerCase();
+        return title.includes(normalizedQuery) || item.keywords.includes(normalizedQuery);
+      })
+    : [];
+
+  useEffect(() => {
+    const root = document.getElementById("settings-main-scroll");
+    if (!root) return;
+    if (normalizedQuery.length <= 1) {
+      const highlighted = root.querySelectorAll<HTMLElement>(".setting-item.search-highlight");
+      for (const row of highlighted) row.classList.remove("search-highlight");
+      return;
+    }
+    const rows = Array.from(root.querySelectorAll<HTMLElement>(".setting-item"));
+    let firstMatch: HTMLElement | null = null;
+    for (const row of rows) {
+      const text = (row.textContent ?? "").toLowerCase();
+      const hit = text.includes(normalizedQuery);
+      row.classList.toggle("search-highlight", hit);
+      if (hit && !firstMatch) firstMatch = row;
+    }
+    if (firstMatch) {
+      firstMatch.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [normalizedQuery, activeTab]);
+
+  useEffect(() => {
+    const preventContext: EventListener = (e) => e.preventDefault();
+    document.addEventListener("contextmenu", preventContext);
 
     return () => {
-      document.removeEventListener("contextmenu", preventContext as any);
+      document.removeEventListener("contextmenu", preventContext);
     };
   }, []);
 
   useEffect(() => {
     invoke("resize_settings_window", {
-      width: 620 * settings.scale,
-      height: 480 * settings.scale,
+      width: 860 * settings.scale,
+      height: 660 * settings.scale,
     }).catch(console.error);
   }, [settings.scale]);
 
   return (
-    <div className="settings-container" style={{ zoom: settings.scale }}>
+    <div className="settings-container" style={settings.scale !== 1 ? { zoom: settings.scale } : undefined}>
       <div className="title-bar" data-tauri-drag-region>
-        <img src="/start-logo.png" className="settings-title-logo" alt="NuvoraOS" data-tauri-drag-region />
-        <span className="title-text" data-tauri-drag-region>
-          {t("settings.title")}
-        </span>
+        <div className="title-brand">
+          <img className="title-mark" src={nuvoraosLogo} alt="" aria-hidden draggable={false} />
+          <span className="title-text">
+            NuvoraOS
+          </span>
+          <span className="title-divider" aria-hidden />
+          <span className="title-section">
+            {t(`tabs.${activeTab === "calendar-sync" ? "notch" : activeTab}`)}
+          </span>
+        </div>
         <WindowControls />
       </div>
 
       <div className="settings-body">
-        <div className="settings-sidebar">
-          <SettingsSearchBox query={query} setQuery={setQuery} onEnter={() => hits[0] && pick(hits[0])} />
-          {(isLinux ? TABS.filter((tab) => tab.id !== "pet") : TABS).map(({ id, labelKey, icon: Icon }) => (
-            <button
-              key={id}
-              className={`sidebar-tab ${activeTab === id || (id === "notch" && activeTab === "calendar-sync") ? "active" : ""}`}
-              onClick={() => setActiveTab(id)}
-            >
-              <div className="sidebar-tab-icon">
-                <Icon size={14} strokeWidth={1.5} />
-              </div>
-              <span>{t(labelKey)}</span>
-            </button>
-          ))}
-        </div>
+        <nav className="settings-sidebar" aria-label={t("tabs.general")}>
+          <div className="sidebar-brand-card">
+            <div className="brand-logo-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                <rect x="3" y="4" width="18" height="6" rx="3" fill="currentColor" fillOpacity="0.92" />
+                <rect x="5" y="13.5" width="14" height="6.5" rx="3.2" fill="currentColor" fillOpacity="0.45" />
+                <circle cx="8" cy="7" r="1.1" fill="var(--bg)" />
+              </svg>
+            </div>
+            <div className="brand-meta">
+              <span className="brand-name">NuvoraOS</span>
+              <span className="brand-sub">{t("settings.subtitle")}</span>
+            </div>
+            <span className="brand-ver-badge">v{__NUVORAOS_VERSION__}</span>
+          </div>
 
-        <div className="settings-content">
-          {query.trim() && <SearchResults hits={hits} query={query} onPick={pick} />}
-          {!query.trim() && activeTab === "general" && (
+          <div className="sidebar-search">
+            <svg className="sidebar-search-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              className="sidebar-search-input"
+              placeholder={t("settings.search.placeholder")}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setSearchQuery("");
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="sidebar-search-clear"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {normalizedQuery ? (
+            <div className="sidebar-search-results">
+              {searchResults.length > 0 ? (
+                searchResults.map((hit, idx) => (
+                  <button
+                    key={`${hit.tab}-${idx}`}
+                    type="button"
+                    className={`search-hit-btn ${activeTab === hit.tab ? "is-current" : ""}`}
+                    onClick={() => setActiveTab(hit.tab)}
+                  >
+                    <span className="search-hit-title">{isTurkish ? hit.labelTr : hit.labelEn}</span>
+                    <span className="search-hit-tab">{t(`tabs.${hit.tab}`)}</span>
+                  </button>
+                ))
+              ) : (
+                <div className="sidebar-search-empty">{t("settings.search.empty")}</div>
+              )}
+            </div>
+          ) : (
+            <div className="sidebar-tabs" role="tablist">
+              {TAB_GROUPS.map((group) => (
+                <div key={group} className="sidebar-group">
+                  <div className="sidebar-group-label">{t(`settings.group.${group}`)}</div>
+                  {TABS.filter((tab) => tab.group === group).map(({ id, labelKey, icon: Icon }) => {
+                    const isActive =
+                      activeTab === id || (id === "notch" && activeTab === "calendar-sync");
+                    return (
+                      <button
+                        key={id}
+                        role="tab"
+                        aria-selected={isActive}
+                        className={`side-tab ${isActive ? "active" : ""}`}
+                        onClick={() => setActiveTab(id)}
+                      >
+                        <span className="side-tab-icon">
+                          <Icon size={14} strokeWidth={1.85} />
+                        </span>
+                        <span className="side-tab-label">{t(labelKey)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+          <span className="sidebar-version">
+            {t("settings.version")} {__NUVORAOS_VERSION__}
+          </span>
+        </nav>
+
+        <div id="settings-main-scroll" className="settings-main">
+          <div className="settings-content">
+            <div className="settings-page-head settings-page-head-card">
+              <div className="page-head-icon-box" aria-hidden="true">
+                <ActiveTabIcon size={20} strokeWidth={1.75} />
+              </div>
+              <div className="page-head-text">
+                <h1>{t(`tabs.${resolvedHeadTab}`)}</h1>
+                <p>{t(`tabs.${resolvedHeadTab}.desc`)}</p>
+              </div>
+            </div>
+          {/* Keyed by tab so each page fades in on its own; the page itself is
+              never unmounted piecemeal while React swaps the tab body. */}
+          <div className="settings-pane" key={activeTab}>
+          {activeTab === "general" && (
             <GeneralTab
               autostart={settings.autostart}
-              weekStart={settings.weekStart}
-              changeWeekStart={settings.changeWeekStart}
               toggleAutostart={settings.toggleAutostart}
               timeFormat24h={settings.timeFormat24h}
               toggleTimeFormat24h={settings.toggleTimeFormat24h}
+              clockSeconds={settings.clockSeconds}
+              toggleClockSeconds={settings.toggleClockSeconds}
+              lowFx={settings.lowFx}
+              toggleLowFx={settings.toggleLowFx}
               legacyMode={settings.legacyMode}
               toggleLegacyMode={settings.toggleLegacyMode}
               showUpdateIndicator={settings.showUpdateIndicator}
@@ -191,11 +296,19 @@ function SettingsApp() {
               lowBatteryThreshold={settings.lowBatteryThreshold}
               hasBattery={settings.hasBattery}
               handleThresholdChange={settings.handleThresholdChange}
-              restartNectar={settings.restartNectar}
-              quitNectar={settings.quitNectar}
+              autoPerf={settings.autoPerf}
+              toggleAutoPerf={settings.toggleAutoPerf}
+              gameBoost={settings.gameBoost}
+              toggleGameBoost={settings.toggleGameBoost}
+              fpsBoost={settings.fpsBoost}
+              toggleFpsBoost={settings.toggleFpsBoost}
+              boostPlus={settings.boostPlus}
+              toggleBoostPlus={settings.toggleBoostPlus}
+              restartNuvoraOS={settings.restartNuvoraOS}
+              quitNuvoraOS={settings.quitNuvoraOS}
             />
           )}
-          {!query.trim() && activeTab === "appearance" && (
+          {activeTab === "appearance" && (
             <AppearanceTab
               themeMode={settings.themeMode}
               handleThemeModeChange={settings.handleThemeModeChange}
@@ -219,16 +332,27 @@ function SettingsApp() {
               toggleCorners={settings.toggleCorners}
               scale={settings.scale}
               handleScaleChange={settings.handleScaleChange}
+              fpsThrottled={settings.fpsThrottled}
+              toggleFpsThrottled={settings.toggleFpsThrottled}
+              audioReactive={settings.audioReactive}
+              toggleAudioReactive={settings.toggleAudioReactive}
+              launchThemePreview={settings.launchThemePreview}
+              toggleLaunchThemePreview={settings.toggleLaunchThemePreview}
+              notchEyesEnabled={settings.notchEyesEnabled}
+              toggleNotchEyes={settings.toggleNotchEyes}
+              notchEyeColor={settings.notchEyeColor}
+              handleNotchEyeColorChange={settings.handleNotchEyeColorChange}
             />
           )}
-          {!query.trim() && activeTab === "calendar-sync" && <CalendarSyncPage onBack={() => setActiveTab("notch")} />}
-          {!query.trim() && activeTab === "notch" && (
+          {activeTab === "calendar-sync" && <CalendarSyncPage onBack={() => setActiveTab("notch")} />}
+          {activeTab === "store" && <StoreTab />}
+          {activeTab === "notch" && (
             <NotchTab
               onOpenCalendarSync={() => setActiveTab("calendar-sync")}
-              notchEnabled={settings.notchEnabled}
-              toggleNotchEnabled={settings.toggleNotchEnabled}
               notchMode={settings.notchMode}
               setNotchModeValue={settings.setNotchModeValue}
+              notchPosition={settings.notchPosition}
+              changeNotchPosition={settings.changeNotchPosition}
               monitors={settings.monitors}
               notchMonitorMode={settings.notchMonitorMode}
               setNotchMonitorModeValue={settings.setNotchMonitorModeValue}
@@ -253,18 +377,21 @@ function SettingsApp() {
               dualClockZone={settings.dualClockZone}
               dualClockLabel={settings.dualClockLabel}
               selectDualClockZone={settings.selectDualClockZone}
-              dateEnabled={settings.dateEnabled}
-              toggleDate={settings.toggleDate}
-              dateFormat={settings.dateFormat}
-              selectDateFormat={settings.selectDateFormat}
-              datePosition={settings.datePosition}
-              selectDatePosition={settings.selectDatePosition}
               musicModeEnabled={settings.musicModeEnabled}
               toggleMusicMode={settings.toggleMusicMode}
               musicCompactNotch={settings.musicCompactNotch}
               toggleMusicCompactNotch={settings.toggleMusicCompactNotch}
               mediaLayout={settings.mediaLayout}
               toggleMediaLayout={settings.toggleMediaLayout}
+              mediaSkin={settings.mediaSkin}
+              changeMediaSkin={settings.changeMediaSkin}
+              notchNotifications={settings.notchNotifications}
+              toggleNotchNotifications={settings.toggleNotchNotifications}
+              notchNotificationsPrivate={settings.notchNotificationsPrivate}
+              toggleNotchNotificationsPrivate={settings.toggleNotchNotificationsPrivate}
+              notchEyesEnabled={settings.notchEyesEnabled}
+              toggleNotchEyes={settings.toggleNotchEyes}
+              testNotchNotification={settings.testNotchNotification}
               mediaAmbienceEnabled={settings.mediaAmbienceEnabled}
               toggleAmbience={settings.toggleAmbience}
               mediaCompactGlowEnabled={settings.mediaCompactGlowEnabled}
@@ -273,12 +400,6 @@ function SettingsApp() {
               toggleArtworkTheme={settings.toggleArtworkTheme}
               agentApi={settings.agentApi}
               toggleAgentApi={settings.toggleAgentApi}
-              notchNotifications={settings.notchNotifications}
-              toggleNotchNotifications={settings.toggleNotchNotifications}
-              notchNotificationSound={settings.notchNotificationSound}
-              toggleNotchNotificationSound={settings.toggleNotchNotificationSound}
-              panelScrollDirection={settings.panelScrollDirection}
-              changePanelScrollDirection={settings.changePanelScrollDirection}
               notchScrollVolume={settings.notchScrollVolume}
               toggleNotchScrollVolume={settings.toggleNotchScrollVolume}
               shelfPersist={settings.shelfPersist}
@@ -289,8 +410,6 @@ function SettingsApp() {
               togglePanelControlCenter={settings.togglePanelControlCenter}
               panelShelf={settings.panelShelf}
               togglePanelShelf={settings.togglePanelShelf}
-              panelStatus={settings.panelStatus}
-              togglePanelStatus={settings.togglePanelStatus}
               panelOrder={settings.panelOrder}
               reorderPanels={settings.reorderPanels}
               resetPanelOrder={settings.resetPanelOrder}
@@ -314,7 +433,7 @@ function SettingsApp() {
               hasBattery={settings.hasBattery}
             />
           )}
-          {!query.trim() && activeTab === "dock" && (
+          {activeTab === "dock" && (
             <DockTab
               dockEnabled={settings.dockEnabled}
               toggleDock={settings.toggleDock}
@@ -324,10 +443,10 @@ function SettingsApp() {
               toggleDockPreview={settings.toggleDockPreview}
               dockAttentionEnabled={settings.dockAttentionEnabled}
               toggleDockAttention={settings.toggleDockAttention}
-              dockConsoleWindows={settings.dockConsoleWindows}
-              toggleDockConsoleWindows={settings.toggleDockConsoleWindows}
               dockSearchEnabled={settings.dockSearchEnabled}
               toggleDockSearch={settings.toggleDockSearch}
+              dockSearchNative={settings.dockSearchNative}
+              toggleDockSearchNative={settings.toggleDockSearchNative}
               dockSearchProvider={settings.dockSearchProvider}
               handleDockSearchProviderChange={settings.handleDockSearchProviderChange}
               dockSearchShortcut={settings.dockSearchShortcut}
@@ -337,6 +456,8 @@ function SettingsApp() {
               legacyMode={settings.legacyMode}
               dockTray={settings.dockTray}
               toggleDockTray={settings.toggleDockTray}
+              dockNotepad={settings.dockNotepad}
+              toggleDockNotepad={settings.toggleDockNotepad}
               dockTaskView={settings.dockTaskView}
               toggleDockTaskView={settings.toggleDockTaskView}
               dockShowDesktop={settings.dockShowDesktop}
@@ -345,22 +466,22 @@ function SettingsApp() {
               toggleDockRecycle={settings.toggleDockRecycle}
               dockDrives={settings.dockDrives}
               toggleDockDrive={settings.toggleDockDrive}
-              hiddenDockApps={settings.hiddenDockApps}
-              restoreHiddenDockApp={settings.restoreHiddenDockApp}
-              dockIndicator={settings.dockIndicator}
-              changeDockIndicator={settings.changeDockIndicator}
-              dockMenuItems={settings.dockMenuItems}
+              dockMenuHidden={settings.dockMenuHidden}
               toggleDockMenuItem={settings.toggleDockMenuItem}
+              dockMenuShortcuts={settings.dockMenuShortcuts}
+              addDockMenuShortcut={settings.addDockMenuShortcut}
+              removeDockMenuShortcut={settings.removeDockMenuShortcut}
+              dockMenuNative={settings.dockMenuNative}
+              toggleDockMenuNative={settings.toggleDockMenuNative}
+              resetDockMenu={settings.resetDockMenu}
               dockIconOnly={settings.dockIconOnly}
               toggleDockIconOnly={settings.toggleDockIconOnly}
               dockAdaptive={settings.dockAdaptive}
               toggleDockAdaptive={settings.toggleDockAdaptive}
-              dockFloatGap={settings.dockFloatGap}
-              changeDockFloatGap={settings.changeDockFloatGap}
+              dockDesktopPersist={settings.dockDesktopPersist}
+              toggleDockDesktopPersist={settings.toggleDockDesktopPersist}
               startIcon={settings.startIcon}
               handleStartIconChange={settings.handleStartIconChange}
-              isPro={isPro}
-              onRequirePro={() => setProModalOpen(true)}
               dockWinNumberEnabled={settings.dockWinNumberEnabled}
               toggleDockWinNumber={settings.toggleDockWinNumber}
               dockMixedReorder={settings.dockMixedReorder}
@@ -373,9 +494,11 @@ function SettingsApp() {
               dockModeByMonitor={settings.dockModeByMonitor}
               setDockModeForMonitor={settings.setDockModeForMonitor}
               replaceDockModes={settings.replaceDockModesByMonitor}
+              fpsThrottled={settings.fpsThrottled}
+              toggleFpsThrottled={settings.toggleFpsThrottled}
             />
           )}
-          {!query.trim() && activeTab === "overlays" && (
+          {activeTab === "overlays" && (
             <OverlaysTab
               volumeOverlayEnabled={settings.volumeOverlayEnabled}
               toggleVolumeOverlay={settings.toggleVolumeOverlay}
@@ -385,31 +508,17 @@ function SettingsApp() {
               toggleBrightnessOverlay={settings.toggleBrightnessOverlay}
               brightnessEdgeEnabled={settings.brightnessEdgeEnabled}
               toggleBrightnessEdge={settings.toggleBrightnessEdge}
-              toggleAllOverlays={settings.toggleAllOverlays}
             />
           )}
-          {!query.trim() && activeTab === "snow" && (
-            <SnowTab
-              snowSettings={snowSettings}
-              onSettingsChange={setSnowSettings}
-            />
-          )}
-          {!query.trim() && activeTab === "pet" && <PetTab />}
-          {!query.trim() && activeTab === "cleaner" && <CleanerTab />}
-          {!query.trim() && activeTab === "about" && (
+          {activeTab === "about" && (
             <AboutTab
               appVersion={settings.appVersion}
-              license={license}
-              onActivateLicense={activateLicense}
-              onDeactivateLicense={deactivateLicense}
               autoUpdate={settings.autoUpdate}
               toggleAutoUpdate={settings.toggleAutoUpdate}
               prereleaseChannel={settings.prereleaseChannel}
               togglePrereleaseChannel={settings.togglePrereleaseChannel}
               updateStatus={settings.updateStatus}
               updateVersion={settings.updateVersion}
-              updateProgress={settings.updateProgress}
-              updateError={settings.updateError}
               checkForUpdates={settings.checkForUpdates}
               installUpdate={settings.installUpdate}
               exportStatus={settings.exportStatus}
@@ -420,16 +529,18 @@ function SettingsApp() {
               handleResetSettings={settings.handleResetSettings}
               uninstallStatus={settings.uninstallStatus}
               uninstallError={settings.uninstallError}
-              handleUninstallNectar={settings.handleUninstallNectar}
+              handleUninstallNuvoraOS={settings.handleUninstallNuvoraOS}
             />
           )}
-          {!query.trim() && activeTab === "diagnostics" && <DiagnosticsTab />}
+          </div>
+          </div>
         </div>
       </div>
-      <ProLicenseModal open={proModalOpen} onClose={() => setProModalOpen(false)} />
     </div>
   );
 }
+
+initUiFont();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

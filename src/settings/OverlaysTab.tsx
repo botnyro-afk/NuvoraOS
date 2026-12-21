@@ -1,4 +1,4 @@
-import { Volume2, Sun, ArrowLeftToLine, ArrowRightToLine, SlidersHorizontal } from "lucide-react";
+import { Volume2, Sun, ArrowLeftToLine, ArrowRightToLine } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingSection } from "./SettingSection";
 import { EdgeDelay } from "./EdgeDelay";
@@ -14,7 +14,6 @@ interface OverlaysTabProps {
   toggleBrightnessOverlay: () => void;
   brightnessEdgeEnabled: boolean;
   toggleBrightnessEdge: () => void;
-  toggleAllOverlays: () => void;
 }
 
 export function OverlaysTab({
@@ -26,20 +25,11 @@ export function OverlaysTab({
   toggleBrightnessOverlay,
   brightnessEdgeEnabled,
   toggleBrightnessEdge,
-  toggleAllOverlays,
 }: OverlaysTabProps) {
   const t = useT();
-  const anyOverlayEnabled = volumeOverlayEnabled || brightnessOverlayEnabled;
   return (
     <>
       <SettingSection id="overlays-main" title={t("overlays.group")} defaultOpen>
-        <SettingRow icon={SlidersHorizontal} label={t("overlays.master")} desc={t("overlays.master.desc")}>
-          <label className="toggle-switch">
-            <input type="checkbox" checked={anyOverlayEnabled} onChange={toggleAllOverlays} />
-            <span className="slider"></span>
-          </label>
-        </SettingRow>
-
         <SettingRow icon={Volume2} label={t("overlays.volume")} desc={t("overlays.volume.desc")}>
           <label className="toggle-switch">
             <input type="checkbox" checked={volumeOverlayEnabled} onChange={toggleVolumeOverlay} />
@@ -72,9 +62,9 @@ export function OverlaysTab({
           </SettingRow>
         )}
 
-        {anyOverlayEnabled && <EdgeSides />}
+        <EdgeSides />
 
-        {anyOverlayEnabled && (volumeEdgeEnabled || brightnessEdgeEnabled) && <EdgeDelay />}
+        {(volumeEdgeEnabled || brightnessEdgeEnabled) && <EdgeDelay />}
       </SettingSection>
     </>
   );

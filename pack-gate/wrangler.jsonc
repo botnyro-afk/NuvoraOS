@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nuvoraos-pack-gate",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "kv_namespaces": [
+    {
+      "binding": "PACKS",
+      "id": "63184318f74f401b95f0e6504851a439"
+    }
+  ]
+}

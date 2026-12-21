@@ -27,9 +27,9 @@ fn load_password(username: &str) -> Option<String> {
 }
 
 fn configured(app: &AppHandle) -> Option<(String, String)> {
-    let enabled = crate::utils::get_setting_str(app, "nectar-caldav-enabled").as_deref() == Some("true");
-    let url = crate::utils::get_setting_str(app, "nectar-caldav-url").filter(|s| !s.is_empty())?;
-    let username = crate::utils::get_setting_str(app, "nectar-caldav-username").filter(|s| !s.is_empty())?;
+    let enabled = crate::utils::get_setting_str(app, "nuvoraos-caldav-enabled").as_deref() == Some("true");
+    let url = crate::utils::get_setting_str(app, "nuvoraos-caldav-url").filter(|s| !s.is_empty())?;
+    let username = crate::utils::get_setting_str(app, "nuvoraos-caldav-username").filter(|s| !s.is_empty())?;
     enabled.then_some((url, username))
 }
 
@@ -53,28 +53,72 @@ pub fn error_chain(e: &dyn std::error::Error) -> String {
     parts.join(": ")
 }
 
+const MAX_DAV_BYTES: usize = 15 * 1024 * 1024;
+
 fn normalize_base(raw: &str) -> Result<Url, String> {
     let mut s = raw.trim().to_string();
     if !s.contains("://") {
         s = format!("https://{}", s);
     }
     let mut url = Url::parse(&s).map_err(|_| "That server address isn't valid.".to_string())?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("Only http:// and https:// CalDAV addresses are supported.".to_string());
+    }
     if url.path().is_empty() || url.path() == "/" {
         url.set_path("/remote.php/dav/");
     }
     Ok(url)
 }
 
+/// Ensures CalDAV Basic Auth credentials are never sent to an unrelated host or
+/// downgraded from `https://` to plaintext `http://`. Same-origin always passes;
+/// same parent domain over HTTPS on the same port is allowed so Apple iCloud
+/// (`caldav.icloud.com` -> `pXX-caldav.icloud.com`) keeps working.
+fn validate_same_authority(base: &Url, target: &Url) -> Result<(), String> {
+    if !matches!(target.scheme(), "http" | "https") {
+        return Err("The server redirected to an unsupported URL scheme.".to_string());
+    }
+    if base.scheme() == "https" && target.scheme() != "https" {
+        return Err("Refusing to downgrade CalDAV connection from HTTPS to HTTP.".to_string());
+    }
+    let (Some(bh), Some(th)) = (base.host_str(), target.host_str()) else {
+        return Err("The server returned an invalid redirect URL.".to_string());
+    };
+    let bh = bh.to_ascii_lowercase();
+    let th = th.to_ascii_lowercase();
+    if base.port_or_known_default() != target.port_or_known_default() {
+        return Err("The server redirected to a different port.".to_string());
+    }
+    if bh == th {
+        return Ok(());
+    }
+    if target.scheme() == "https" {
+        // Allow subdomain of base (e.g. a.example.com under example.com)
+        if th.ends_with(&format!(".{bh}")) {
+            return Ok(());
+        }
+        // Allow sibling host under the same parent domain (e.g. p42-caldav.icloud.com from caldav.icloud.com)
+        if let Some((_, parent)) = bh.split_once('.') {
+            if parent.contains('.') && th.ends_with(&format!(".{parent}")) {
+                return Ok(());
+            }
+        }
+    }
+    Err("Refusing to send CalDAV credentials to a different server.".to_string())
+}
+
 async fn dav(
     client: &reqwest::Client,
     method: &str,
+    base: &Url,
     url: &Url,
     creds: &Creds,
     depth: &str,
     body: String,
 ) -> Result<String, String> {
+    validate_same_authority(base, url)?;
     let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
-    let resp = client
+    let mut resp = client
         .request(method, url.clone())
         .basic_auth(&creds.username, Some(&creds.password))
         .header("Depth", depth)
@@ -99,7 +143,17 @@ async fn dav(
     if !status.is_success() {
         return Err(format!("The server answered {} at {}.", status.as_u16(), url));
     }
-    resp.text().await.map_err(|e| e.to_string())
+    if resp.content_length().is_some_and(|n| n as usize > MAX_DAV_BYTES) {
+        return Err("The server response was too large.".to_string());
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        if buf.len() + chunk.len() > MAX_DAV_BYTES {
+            return Err("The server response was too large.".to_string());
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    String::from_utf8(buf).map_err(|_| "The server sent invalid UTF-8.".to_string())
 }
 
 fn href_inside(doc: &roxmltree::Document, parent: &str) -> Option<String> {
@@ -116,23 +170,28 @@ const DISCOVERY_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfin
 const LIST_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>"#;
 
 async fn discover_home(client: &reqwest::Client, creds: &Creds, base: &Url) -> Result<Url, String> {
-    let xml = dav(client, "PROPFIND", base, creds, "0", DISCOVERY_BODY.to_string()).await?;
+    let xml = dav(client, "PROPFIND", base, base, creds, "0", DISCOVERY_BODY.to_string()).await?;
     let (home, principal) = {
         let doc = roxmltree::Document::parse(&xml).map_err(|_| "The server sent an unreadable response.".to_string())?;
         (href_inside(&doc, "calendar-home-set"), href_inside(&doc, "current-user-principal"))
     };
     if let Some(home) = home {
-        return base.join(&home).map_err(|e| e.to_string());
+        let home_url = base.join(&home).map_err(|e| e.to_string())?;
+        validate_same_authority(base, &home_url)?;
+        return Ok(home_url);
     }
     if let Some(principal) = principal {
         let principal_url = base.join(&principal).map_err(|e| e.to_string())?;
-        let xml = dav(client, "PROPFIND", &principal_url, creds, "0", DISCOVERY_BODY.to_string()).await?;
+        validate_same_authority(base, &principal_url)?;
+        let xml = dav(client, "PROPFIND", base, &principal_url, creds, "0", DISCOVERY_BODY.to_string()).await?;
         let home = {
             let doc = roxmltree::Document::parse(&xml).map_err(|_| "The server sent an unreadable response.".to_string())?;
             href_inside(&doc, "calendar-home-set")
         };
         if let Some(home) = home {
-            return principal_url.join(&home).map_err(|e| e.to_string());
+            let home_url = principal_url.join(&home).map_err(|e| e.to_string())?;
+            validate_same_authority(base, &home_url)?;
+            return Ok(home_url);
         }
     }
     Ok(base.clone())
@@ -145,7 +204,7 @@ struct RemoteCalendar {
 }
 
 async fn list_calendars(client: &reqwest::Client, creds: &Creds, home: &Url) -> Result<Vec<RemoteCalendar>, String> {
-    let xml = dav(client, "PROPFIND", home, creds, "1", LIST_BODY.to_string()).await?;
+    let xml = dav(client, "PROPFIND", home, home, creds, "1", LIST_BODY.to_string()).await?;
     parse_calendar_list(&xml, home)
 }
 
@@ -178,6 +237,9 @@ fn parse_calendar_list(xml: &str, home: &Url) -> Result<Vec<RemoteCalendar>, Str
             continue;
         };
         let Ok(url) = home.join(href.trim()) else { continue };
+        if validate_same_authority(home, &url).is_err() {
+            continue;
+        }
         let text_of = |name: &str| {
             resp.descendants()
                 .find(|n| n.is_element() && n.tag_name().name() == name)
@@ -185,7 +247,14 @@ fn parse_calendar_list(xml: &str, home: &Url) -> Result<Vec<RemoteCalendar>, Str
                 .map(|t| t.trim().to_string())
                 .filter(|t| !t.is_empty())
         };
-        let color = text_of("calendar-color").map(|c| if c.starts_with('#') && c.len() == 9 { c[..7].to_string() } else { c });
+        // Servers may append an alpha byte to `#RRGGBB`. Slice on a char
+        // boundary instead of by byte: a malformed colour containing a
+        // multi-byte character (a 9-byte string such as "#abcdeş") used to
+        // panic the sync task halfway through refreshing the calendars.
+        let color = text_of("calendar-color").map(|c| match c.get(..7) {
+            Some(head) if c.starts_with('#') && c.len() == 9 => head.to_string(),
+            _ => c,
+        });
         let name = text_of("displayname").unwrap_or_else(|| "Calendar".to_string());
         out.push(RemoteCalendar { url, name, color });
     }
@@ -325,7 +394,7 @@ async fn fetch_events(
     let body = format!(
         r#"<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data><c:expand start="{from}" end="{to}"/></c:calendar-data></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="{from}" end="{to}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"#
     );
-    let xml = dav(client, "REPORT", &cal.url, creds, "1", body).await?;
+    let xml = dav(client, "REPORT", &cal.url, &cal.url, creds, "1", body).await?;
     parse_report(&xml, &cal.name, &cal.color)
 }
 
@@ -399,7 +468,7 @@ pub async fn caldav_connect(
     })
     .await?;
 
-    if let Some(previous) = crate::utils::get_setting_str(&app, "nectar-caldav-username") {
+    if let Some(previous) = crate::utils::get_setting_str(&app, "nuvoraos-caldav-username") {
         if previous != username {
             if let Ok(old) = entry(&previous) {
                 let _ = old.delete_credential();
@@ -411,11 +480,11 @@ pub async fn caldav_connect(
         .map_err(|e| format!("Couldn't save the password to Windows Credential Manager: {}", e))?;
 
     for (key, value) in [
-        ("nectar-caldav-url", url),
-        ("nectar-caldav-username", username),
-        ("nectar-caldav-enabled", "true".to_string()),
+        ("nuvoraos-caldav-url", url),
+        ("nuvoraos-caldav-username", username),
+        ("nuvoraos-caldav-enabled", "true".to_string()),
     ] {
-        crate::commands::save_setting(app.clone(), key.to_string(), serde_json::Value::String(value))?;
+        crate::commands::save_setting_sync(app.clone(), key.to_string(), serde_json::Value::String(value))?;
     }
 
     calendar_sync::put_source(
@@ -433,15 +502,15 @@ pub async fn caldav_connect(
 
 #[tauri::command]
 pub fn caldav_disconnect(app: AppHandle) -> Result<calendar_sync::CalendarState, String> {
-    if let Some(username) = crate::utils::get_setting_str(&app, "nectar-caldav-username") {
+    if let Some(username) = crate::utils::get_setting_str(&app, "nuvoraos-caldav-username") {
         if let Ok(e) = entry(&username) {
             let _ = e.delete_credential();
         }
     }
     calendar_sync::drop_source(&app, ACCOUNT_KEY);
-    crate::commands::save_setting(
+    crate::commands::save_setting_sync(
         app.clone(),
-        "nectar-caldav-enabled".to_string(),
+        "nuvoraos-caldav-enabled".to_string(),
         serde_json::Value::String("false".to_string()),
     )?;
     Ok(calendar_sync::emit_state(&app))
@@ -552,5 +621,15 @@ END:VCALENDAR&#13;
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].title, "Standup");
         assert_eq!(events[0].end - events[0].start, 900_000);
+    }
+
+    #[test]
+    fn validates_caldav_authority() {
+        let base = Url::parse("https://caldav.icloud.com/123/calendars/").unwrap();
+        assert!(validate_same_authority(&base, &Url::parse("https://caldav.icloud.com/other/").unwrap()).is_ok());
+        assert!(validate_same_authority(&base, &Url::parse("https://p42-caldav.icloud.com/123/calendars/").unwrap()).is_ok());
+        assert!(validate_same_authority(&base, &Url::parse("http://caldav.icloud.com/123/").unwrap()).is_err());
+        assert!(validate_same_authority(&base, &Url::parse("https://attacker.example/steal").unwrap()).is_err());
+        assert!(validate_same_authority(&base, &Url::parse("https://caldav.icloud.com:8443/123/").unwrap()).is_err());
     }
 }

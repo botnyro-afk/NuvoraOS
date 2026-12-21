@@ -1,4 +1,4 @@
-import ForwardSvg from './sf/forward.fill.svg?react';
+import { FastForward } from 'lucide-react';
 
 interface SkipForwardIconProps {
   size?: number;
@@ -6,5 +6,5 @@ interface SkipForwardIconProps {
 }
 
 export function SkipForwardIcon({ size = 28, className }: SkipForwardIconProps) {
-  return <ForwardSvg width={size} height={size / 2} className={className} />;
+  return <FastForward size={Math.round(size * 0.72)} fill="currentColor" strokeWidth={0} className={className} />;
 }

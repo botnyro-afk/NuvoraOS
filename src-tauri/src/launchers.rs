@@ -15,7 +15,7 @@ const RAYCAST_DEFAULT_SHORTCUT: &str = "Alt+Space";
 /// that isn't running, or a shortcut that can't be read) it opens Windows Search instead and
 /// returns which one failed, so the dock can say why rather than seem to ignore the setting.
 pub fn open_search(provider: &str, shortcut: Option<&str>) -> Option<&'static str> {
-    // The click went to Nectar, so only Nectar may bring a window to the front right now. Hand
+    // The click went to NuvoraOS, so only NuvoraOS may bring a window to the front right now. Hand
     // that on, or the launcher can open behind the active window or without keyboard focus.
     allow_foreground();
     let failed = match provider {
@@ -98,7 +98,10 @@ fn key_for(name: &str) -> Option<VIRTUAL_KEY> {
 
 /// Presses a shortcut written like "Alt+Space" or "Ctrl+Shift+K": modifiers (Ctrl, Alt, Shift,
 /// Win) then exactly one key. Returns false if it can't be parsed.
-pub fn parse_shortcut(spec: &str) -> Option<(Vec<VIRTUAL_KEY>, VIRTUAL_KEY)> {
+pub fn send_shortcut(spec: &str) -> bool {
+    if crate::game_compat::active() {
+        return false;
+    }
     let mut modifiers = Vec::new();
     let mut key = None;
     for part in spec.split('+').map(str::trim).filter(|p| !p.is_empty()) {
@@ -108,19 +111,14 @@ pub fn parse_shortcut(spec: &str) -> Option<(Vec<VIRTUAL_KEY>, VIRTUAL_KEY)> {
             "shift" => modifiers.push(VK_LSHIFT),
             "win" | "windows" | "meta" | "super" => modifiers.push(VK_LWIN),
             _ if key.is_none() => key = Some(key_for(part)),
-            _ => return None,
+            _ => return false,
         }
     }
     // "Ctrl++" style specs don't split cleanly; a trailing "+" means the plus key itself
     if key.is_none() && spec.trim_end().ends_with("++") {
         key = Some(Some(VK_OEM_PLUS));
     }
-    let Some(Some(key)) = key else { return None };
-    Some((modifiers, key))
-}
-
-pub fn send_shortcut(spec: &str) -> bool {
-    let Some((modifiers, key)) = parse_shortcut(spec) else { return false };
+    let Some(Some(key)) = key else { return false };
 
     let input = |vk: VIRTUAL_KEY, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,

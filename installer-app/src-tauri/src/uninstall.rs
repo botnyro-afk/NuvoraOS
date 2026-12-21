@@ -4,43 +4,36 @@ use std::path::{Path, PathBuf};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
 
-fn app_running(image: &str) -> bool {
+fn nuvoraos_running() -> bool {
     std::process::Command::new("tasklist")
-        .args(["/FI", &format!("IMAGENAME eq {image}")])
+        .args(["/FI", "IMAGENAME eq nuvoraos.exe"])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains(&image.to_lowercase()))
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("nuvoraos.exe"))
 }
 
-pub fn stop_running_app() {
-    for image in ["nuvoraos.exe", "nectar.exe"] {
-        if !app_running(image) {
-            continue;
-        }
-        let _ = std::process::Command::new("taskkill")
-            .args(["/IM", image])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
+pub(crate) fn stop_running_nuvoraos() {
+    let _ = std::process::Command::new("taskkill")
+        .args(["/IM", "nuvoraos.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
 
-        for _ in 0..12 {
-            if !app_running(image) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(250));
+    for _ in 0..12 {
+        if !nuvoraos_running() {
+            return;
         }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
 
-        if app_running(image) {
-            let _ = std::process::Command::new("taskkill")
-                .args(["/F", "/T", "/IM", image])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-            for _ in 0..12 {
-                if !app_running(image) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(250));
-            }
+    let _ = std::process::Command::new("taskkill")
+        .args(["/F", "/T", "/IM", "nuvoraos.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    for _ in 0..12 {
+        if !nuvoraos_running() {
+            return;
         }
+        std::thread::sleep(std::time::Duration::from_millis(250));
     }
 }
 
@@ -52,8 +45,17 @@ fn run_once_key(all_users: bool) -> &'static str {
     }
 }
 
-// Files NuvoraOS puts in the install folder (plus legacy Nectar binary)
-const APP_FILES: &[&str] = &["nuvoraos.exe", "nectar.exe", "uninstall.exe", ".install-scope"];
+// Files NuvoraOS itself puts in the install folder: the payload is the exe plus the
+// licence, notices, sale terms and privacy policy that must ship with it.
+const APP_FILES: &[&str] = &[
+    "nuvoraos.exe",
+    "uninstall.exe",
+    ".install-scope",
+    "LICENSE.txt",
+    "NOTICE.txt",
+    "PRIVACY.txt",
+    "TERMS.txt",
+];
 
 // True when the folder belongs to NuvoraOS alone and can be removed as a whole.
 // The installer extracts straight into the picked folder, so it may be shared (e.g. D:\Apps).
@@ -62,7 +64,7 @@ fn is_dedicated_install_dir(dir: &Path) -> bool {
         return false;
     };
 
-    if !name.contains("nuvoraos") && !name.contains("nectar") {
+    if !name.contains("nuvoraos") {
         return false;
     }
 
@@ -87,7 +89,7 @@ fn remove_app_files_command(install_dir: &Path, all_users: bool) -> String {
         .map(|f| install_dir.join(f).to_string_lossy().replace('\'', "''"))
         .collect();
     let files = paths.iter().map(|p| format!("'{p}'")).collect::<Vec<_>>().join(", ");
-    let del_args = paths.iter().map(|p| format!("\"{p}\"")).collect::<Vec<_>>().join(" ");
+    let ps_files = paths.iter().map(|p| format!("''{p}''")).collect::<Vec<_>>().join(",");
     format!(
         "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
          $files = @({files}); \
@@ -97,26 +99,16 @@ fn remove_app_files_command(install_dir: &Path, all_users: bool) -> String {
            if ((& $left).Count) {{ Start-Sleep -Milliseconds 500 }} \
          }}; \
          if ((& $left).Count) {{ \
-           Add-Content (Join-Path $env:TEMP 'nectar-uninstall.log') (\"Could not remove Nectar files from {dir}: \" + ($failed | Out-String)); \
-           New-ItemProperty -Path '{run_once}' -Name 'NectarCleanup' -Value 'cmd /c del /f /q {del_args}' -Force -ErrorAction SilentlyContinue | Out-Null \
+           Add-Content (Join-Path $env:TEMP 'nuvoraos-uninstall.log') ('Could not remove NuvoraOS files from {dir}: ' + ($failed | Out-String)); \
+           New-ItemProperty -Path '{run_once}' -Name 'NuvoraOSCleanup' -Value ('powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command \"Remove-Item -LiteralPath @({ps_files}) -Force -ErrorAction SilentlyContinue\"') -Force -ErrorAction SilentlyContinue | Out-Null \
          }}",
         pid = std::process::id(),
         run_once = run_once_key(all_users)
     )
 }
 
-fn remove_logon_task() {
-    for task in ["NuvoraOS", "Nectar"] {
-        let _ = std::process::Command::new("schtasks")
-            .args(["/delete", "/tn", task, "/f"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
-    }
-}
-
 pub fn uninstall(install_dir: &Path, all_users: bool, shortcuts: &[PathBuf]) -> Result<(), String> {
-    stop_running_app();
-    remove_logon_task();
+    stop_running_nuvoraos();
 
     let exe = crate::payload::app_exe_path(install_dir);
     if exe.is_file() {
@@ -132,7 +124,7 @@ pub fn uninstall(install_dir: &Path, all_users: bool, shortcuts: &[PathBuf]) -> 
     let pid = std::process::id();
     let dir_str = install_dir.to_string_lossy().replace('\'', "''");
     let ps_command = if !is_dedicated_install_dir(install_dir) {
-        // Shared folder: remove only Nectar's own files, never the folder
+        // Shared folder: remove only NuvoraOS's own files, never the folder
         remove_app_files_command(install_dir, all_users)
     } else {
         format!(
@@ -142,8 +134,8 @@ pub fn uninstall(install_dir: &Path, all_users: bool, shortcuts: &[PathBuf]) -> 
                if (Test-Path -LiteralPath '{dir}') {{ Start-Sleep -Milliseconds 500 }} \
              }}; \
              if (Test-Path -LiteralPath '{dir}') {{ \
-               Add-Content (Join-Path $env:TEMP 'nectar-uninstall.log') (\"Could not remove {dir}: \" + ($failed | Out-String)); \
-               New-ItemProperty -Path '{run_once}' -Name 'NectarCleanup' -Value 'cmd /c rd /s /q \"{dir}\"' -Force -ErrorAction SilentlyContinue | Out-Null \
+               Add-Content (Join-Path $env:TEMP 'nuvoraos-uninstall.log') ('Could not remove {dir}: ' + ($failed | Out-String)); \
+               New-ItemProperty -Path '{run_once}' -Name 'NuvoraOSCleanup' -Value ('powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command \"Remove-Item -LiteralPath ''{dir}'' -Recurse -Force -ErrorAction SilentlyContinue\"') -Force -ErrorAction SilentlyContinue | Out-Null \
              }}",
             pid = pid,
             dir = dir_str,

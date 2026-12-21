@@ -1,4 +1,4 @@
-import SpeakerWave1Svg from './sf/speaker.wave.1.fill.svg?react';
+import { Volume1 } from 'lucide-react';
 
 interface VolumeLowIconProps {
   size?: number;
@@ -7,5 +7,5 @@ interface VolumeLowIconProps {
 }
 
 export function VolumeLowIcon({ size = 12, className, style }: VolumeLowIconProps) {
-  return <SpeakerWave1Svg width={size} height={size} className={className} style={style} />;
+  return <Volume1 size={size} strokeWidth={2} className={className} style={style} />;
 }

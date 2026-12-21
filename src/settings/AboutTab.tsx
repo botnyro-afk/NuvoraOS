@@ -1,24 +1,21 @@
-import { useState, type FormEvent } from "react";
+﻿import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { Compass, Crown, Download, FlaskConical, KeyRound, RefreshCw, FileDown, Upload, RotateCcw, Trash2 } from "lucide-react";
+import { Compass, Download, FlaskConical, RefreshCw, FileDown, Upload, RotateCcw, Trash2, ClipboardCopy, FolderOpen, Crosshair, Image as ImageIcon, Coffee, HeartHandshake, Scale, ShieldCheck, FileCode2, Users } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingRow } from "./SettingRow";
-import { ProBadge } from "./ProBadge";
-import type { LicenseStatus } from "../license";
 import { useT } from "../i18n";
+import { useNuvoraOSLogo } from "../nuvoraosLogo";
+import { CONTRIBUTORS } from "../contributors";
 
 interface AboutTabProps {
   appVersion: string;
-  license: LicenseStatus;
-  onActivateLicense: (key: string) => Promise<LicenseStatus>;
-  onDeactivateLicense: () => Promise<LicenseStatus>;
   autoUpdate: boolean;
   toggleAutoUpdate: () => void;
   prereleaseChannel: boolean;
   togglePrereleaseChannel: () => void;
   updateStatus: string;
   updateVersion: string;
-  updateProgress?: number | null;
-  updateError?: string;
   checkForUpdates: () => void;
   installUpdate: () => void;
   exportStatus: string;
@@ -29,22 +26,17 @@ interface AboutTabProps {
   handleResetSettings: () => void;
   uninstallStatus: string;
   uninstallError?: string;
-  handleUninstallNectar: () => void;
+  handleUninstallNuvoraOS: () => void;
 }
 
 export function AboutTab({
   appVersion,
-  license,
-  onActivateLicense,
-  onDeactivateLicense,
   autoUpdate,
   toggleAutoUpdate,
   prereleaseChannel,
   togglePrereleaseChannel,
   updateStatus,
   updateVersion,
-  updateProgress,
-  updateError,
   checkForUpdates,
   installUpdate,
   exportStatus,
@@ -55,46 +47,59 @@ export function AboutTab({
   handleResetSettings,
   uninstallStatus,
   uninstallError,
-  handleUninstallNectar,
+  handleUninstallNuvoraOS,
 }: AboutTabProps) {
   const t = useT();
-  const [licenseInput, setLicenseInput] = useState("");
-  const [licenseError, setLicenseError] = useState("");
-  const [licenseMessage, setLicenseMessage] = useState("");
-  const [licenseBusy, setLicenseBusy] = useState(false);
+  const nuvoraosLogo = useNuvoraOSLogo();
+  const [diagStatus, setDiagStatus] = useState<"idle" | "working" | "copied" | "error">("idle");
+  const [hitboxLogging, setHitboxLogging] = useState(false);
+  const [iconStatus, setIconStatus] = useState<"idle" | "working" | "done" | "error">("idle");
 
-  const handleActivateSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = licenseInput.trim();
-    if (!trimmed) {
-      setLicenseError(t("pro.error.empty"));
-      return;
-    }
-    setLicenseBusy(true);
-    setLicenseError("");
-    setLicenseMessage("");
+  useEffect(() => {
+    invoke<boolean>("get_hitbox_logging").then(setHitboxLogging).catch(() => {});
+  }, []);
+
+  const copyDiagnostics = async () => {
+    setDiagStatus("working");
     try {
-      await onActivateLicense(trimmed);
-      setLicenseInput("");
-      setLicenseMessage(t("pro.activated"));
-    } catch (err) {
-      setLicenseError(typeof err === "string" ? err : (err as Error)?.message || t("pro.error.invalid"));
-    } finally {
-      setLicenseBusy(false);
+      const report = await invoke<string>("get_diagnostics");
+      await navigator.clipboard.writeText(report);
+      setDiagStatus("copied");
+    } catch {
+      setDiagStatus("error");
     }
+    setTimeout(() => setDiagStatus("idle"), 2500);
   };
 
-  const handleDeactivate = async () => {
-    setLicenseBusy(true);
-    setLicenseError("");
-    setLicenseMessage("");
+  const refreshIconCache = async () => {
+    setIconStatus("working");
     try {
-      await onDeactivateLicense();
-    } catch (err) {
-      setLicenseError(typeof err === "string" ? err : (err as Error)?.message || "");
-    } finally {
-      setLicenseBusy(false);
+      await invoke("clear_icon_cache");
+      setIconStatus("done");
+    } catch {
+      setIconStatus("error");
     }
+    setTimeout(() => setIconStatus("idle"), 2500);
+  };
+
+  const getIconCacheLabel = () => {
+    if (iconStatus === "working") return t("about.icons.working");
+    if (iconStatus === "done") return t("about.icons.done");
+    if (iconStatus === "error") return t("about.icons.error");
+    return t("about.icons");
+  };
+
+  const toggleHitboxLogging = () => {
+    const next = !hitboxLogging;
+    setHitboxLogging(next);
+    invoke("set_hitbox_logging", { enabled: next }).catch(() => setHitboxLogging(!next));
+  };
+
+  const getDiagLabel = () => {
+    if (diagStatus === "working") return t("about.diagnostics.working");
+    if (diagStatus === "copied") return t("about.diagnostics.copied");
+    if (diagStatus === "error") return t("about.diagnostics.error");
+    return t("about.diagnostics.copy");
   };
 
   const getUpdateLabel = () => {
@@ -106,9 +111,7 @@ export function AboutTab({
       case "uptodate":
         return t("about.update.uptodate");
       case "downloading":
-        return typeof updateProgress === "number"
-          ? `${t("about.update.downloading")} (${updateProgress}%)`
-          : t("about.update.downloading");
+        return t("about.update.downloading");
       case "installing":
         return t("about.update.installing");
       case "error":
@@ -118,11 +121,8 @@ export function AboutTab({
     }
   };
 
-  const getUpdateDesc = () => {
-    if (updateStatus === "available") return t("about.update.available.desc");
-    if (updateStatus === "error" && updateError) return updateError;
-    return t("about.update.current", { version: appVersion });
-  };
+  const getUpdateDesc = () =>
+    updateStatus === "available" ? t("about.update.available.desc") : t("about.update.current", { version: appVersion });
 
   const getPillLabel = () => {
     switch (updateStatus) {
@@ -133,9 +133,7 @@ export function AboutTab({
       case "uptodate":
         return t("about.pill.uptodate");
       case "downloading":
-        return typeof updateProgress === "number"
-          ? `${t("about.pill.downloading")} (${updateProgress}%)`
-          : t("about.pill.downloading");
+        return t("about.pill.downloading");
       case "installing":
         return t("about.update.installing");
       case "error":
@@ -150,12 +148,14 @@ export function AboutTab({
   const getExportLabel = () => {
     if (exportStatus === "exporting") return t("about.export.working");
     if (exportStatus === "success") return t("about.export.done");
+    if (exportStatus === "error") return t("about.pill.error");
     return t("about.export");
   };
 
   const getImportLabel = () => {
     if (importStatus === "importing") return t("about.import.working");
     if (importStatus === "success") return t("about.import.done");
+    if (importStatus === "error") return t("about.pill.error");
     return t("about.import");
   };
 
@@ -185,11 +185,21 @@ export function AboutTab({
   return (
     <div className="about-tab-container">
       <div className="about-header">
-        <img src="/nectar.png" className="about-logo" alt="NuvoraOS Logo" />
-        <h1 className="about-title" style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-          NuvoraOS
-          {license.isPro && <ProBadge />}
-        </h1>
+        <div className="about-logo-wrap">
+          <img src={nuvoraosLogo} className="about-logo" alt="NuvoraOS Logo" />
+          <span className="about-flag" title="Türkiye" aria-label="Türkiye">
+            <svg viewBox="0 0 60 60" role="img" aria-hidden="true">
+              <circle cx="30" cy="30" r="30" fill="#E30A17" />
+              <circle cx="26" cy="30" r="11.5" fill="#fff" />
+              <circle cx="31.5" cy="30" r="9.2" fill="#E30A17" />
+              <polygon
+                fill="#fff"
+                points="38,25 39.12,28.46 42.76,28.46 39.81,30.59 40.94,34.05 38,31.9 35.06,34.05 36.19,30.59 33.24,28.46 36.88,28.46"
+              />
+            </svg>
+          </span>
+        </div>
+        <h1 className="about-title">NuvoraOS</h1>
         <p className="about-version">{t("about.version", { version: appVersion || "—" })}</p>
         <button
           className={`update-pill update-pill--${updateStatus || "idle"}`}
@@ -200,65 +210,61 @@ export function AboutTab({
         </button>
       </div>
 
-      <div className="setting-group-label" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-        <span>{t("pro.section.title")}</span>
-        <ProBadge small />
-      </div>
-      <div className="setting-group" style={{ marginBottom: "18px" }}>
-        <div className="setting-item" style={{ flexDirection: "column", alignItems: "stretch", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div className="setting-icon-bg">
-                <Crown size={14} strokeWidth={1.5} />
-              </div>
-              <div className="setting-info">
-                <span className="setting-label">
-                  {license.isPro ? t("pro.status.active") : t("pro.status.free")}
-                </span>
-                <span className="setting-desc">
-                  {license.isPro
-                    ? `${t("pro.licenseKey")}: ${license.maskedKey ?? "NUVORA-PRO"}`
-                    : t("pro.status.freeDesc")}
-                </span>
-              </div>
-            </div>
-            {license.isPro && (
-              <button
-                type="button"
-                className="pro-btn pro-btn-secondary"
-                disabled={licenseBusy}
-                onClick={handleDeactivate}
-              >
-                {t("pro.deactivate")}
-              </button>
-            )}
-          </div>
-
-          {!license.isPro && (
-            <form onSubmit={handleActivateSubmit} className="pro-inline-form">
-              <div className="pro-key-input-wrap" style={{ flex: 1 }}>
-                <KeyRound size={14} strokeWidth={1.75} className="pro-key-icon" />
-                <input
-                  type="text"
-                  className="pro-key-input"
-                  placeholder="NUVORA-XXXX-XXXX-XXXX-XXXX-XXXX"
-                  value={licenseInput}
-                  onChange={(e) => {
-                    setLicenseInput(e.target.value);
-                    if (licenseError) setLicenseError("");
-                  }}
-                  spellCheck={false}
-                />
-              </div>
-              <button type="submit" className="pro-btn pro-btn-primary" disabled={licenseBusy}>
-                {licenseBusy ? t("pro.activating") : t("pro.activate")}
-              </button>
-            </form>
-          )}
-
-          {licenseError && <p className="pro-error-text" style={{ margin: 0 }}>{licenseError}</p>}
-          {licenseMessage && <p className="pro-success-text" style={{ margin: 0 }}>{licenseMessage}</p>}
+      <div className="about-support">
+        <span className="about-support-icon" aria-hidden>
+          <Coffee size={16} strokeWidth={2.1} />
+        </span>
+        <div className="about-support-text">
+          <p className="about-support-title">{t("about.support.title")}</p>
+          <p className="about-support-desc">{t("about.support.desc")}</p>
         </div>
+        <div className="about-support-actions">
+          <button
+            className="about-support-btn about-support-btn--sponsor"
+            onClick={() => void openUrl("https://github.com/sponsors/fruyorsan").catch(() => {})}
+          >
+            <HeartHandshake size={13} aria-hidden />
+            {t("about.support.sponsorCta")}
+          </button>
+          <button
+            className="about-support-btn"
+            onClick={() => void openUrl("https://buymeacoffee.com/fruyorsan").catch(() => {})}
+          >
+            <Coffee size={13} aria-hidden />
+            {t("about.support.cta")}
+          </button>
+        </div>
+      </div>
+
+      <div className="setting-group-label">{t("about.legal.group")}</div>
+      <div className="setting-group">
+        <SettingRow
+          icon={Scale}
+          label={t("about.legal.terms")}
+          desc={t("about.legal.terms.desc")}
+          action
+          onClick={() =>
+            void openUrl("https://github.com/botnyro-afk/NuvoraOS/blob/main/TERMS.md").catch(() => {})
+          }
+        />
+        <SettingRow
+          icon={ShieldCheck}
+          label={t("about.legal.privacy")}
+          desc={t("about.legal.privacy.desc")}
+          action
+          onClick={() =>
+            void openUrl("https://github.com/botnyro-afk/NuvoraOS/blob/main/PRIVACY.md").catch(() => {})
+          }
+        />
+        <SettingRow
+          icon={FileCode2}
+          label={t("about.legal.source")}
+          desc={t("about.legal.source.desc")}
+          action
+          onClick={() =>
+            void openUrl("https://github.com/botnyro-afk/NuvoraOS").catch(() => {})
+          }
+        />
       </div>
 
       <div className="setting-group-label">{t("about.updates.group")}</div>
@@ -283,11 +289,7 @@ export function AboutTab({
           desc={getUpdateDesc()}
           action
           divider={false}
-          onClick={() => {
-            if (pillBusy) return;
-            if (updateStatus === "available") installUpdate();
-            else checkForUpdates();
-          }}
+          onClick={pillBusy ? undefined : () => (updateStatus === "available" ? installUpdate() : checkForUpdates())}
         />
       </div>
 
@@ -299,6 +301,13 @@ export function AboutTab({
         <SettingRow icon={FileDown} label={getExportLabel()} desc={t("about.export.desc")} action onClick={handleExportSettings} />
         <SettingRow icon={Upload} label={getImportLabel()} desc={t("about.import.desc")} action onClick={handleImportSettings} />
         <SettingRow
+          icon={ImageIcon}
+          label={getIconCacheLabel()}
+          desc={t("about.icons.desc")}
+          action
+          onClick={refreshIconCache}
+        />
+        <SettingRow
           icon={RotateCcw}
           label={getResetLabel()}
           desc={getResetDesc()}
@@ -307,6 +316,46 @@ export function AboutTab({
           danger={resetStatus === "confirm"}
           onClick={handleResetSettings}
         />
+      </div>
+
+      <div className="setting-group-label setting-group-label--spaced">
+        {t("about.diagnostics.group")}
+      </div>
+      <div className="setting-group">
+        <SettingRow
+          icon={ClipboardCopy}
+          label={getDiagLabel()}
+          desc={t("about.diagnostics.desc")}
+          action
+          onClick={copyDiagnostics}
+        />
+        <SettingRow icon={FolderOpen} label={t("about.logs")} desc={t("about.logs.desc")} action onClick={() => invoke("open_log_folder").catch(() => {})} />
+        <SettingRow
+          icon={Crosshair}
+          label={t("about.hitbox")}
+          desc={t("about.hitbox.desc")}
+          divider={false}
+        >
+          <label className="toggle-switch">
+            <input type="checkbox" checked={hitboxLogging} onChange={toggleHitboxLogging} />
+            <span className="slider"></span>
+          </label>
+        </SettingRow>
+      </div>
+
+      <div className="setting-group-label setting-group-label--spaced">{t("about.credits.group")}</div>
+      <div className="setting-group">
+        {CONTRIBUTORS.map((person, index) => (
+          <SettingRow
+            key={person.github}
+            icon={Users}
+            label={person.name}
+            desc={t(person.roleKey)}
+            action
+            divider={index < CONTRIBUTORS.length - 1}
+            onClick={() => void openUrl(person.github).catch(() => {})}
+          />
+        ))}
       </div>
 
       <div className="setting-group-label setting-group-label--spaced">
@@ -320,7 +369,7 @@ export function AboutTab({
           action
           divider={false}
           danger={uninstallStatus === "confirm" || uninstallStatus === "error"}
-          onClick={handleUninstallNectar}
+          onClick={handleUninstallNuvoraOS}
         />
       </div>
 

@@ -32,15 +32,6 @@
     z-index: 3;
 }
 
-.edge-outline {
-    transition: opacity 0.25s ease;
-}
-
-.edge-outline.settling {
-    opacity: 0;
-    transition: none;
-}
-
 .edge-outline path {
     fill: none;
     stroke: var(--surface-outline, rgba(255, 255, 255, 0.22));
@@ -49,8 +40,10 @@
     stroke-linejoin: round;
 }
 
-:root.style-solid {
-    --surface-outline: transparent;
+.edge-outline-rect {
+    border: 1px solid var(--surface-outline, rgba(255, 255, 255, 0.22));
+    border-radius: inherit;
+    box-sizing: border-box;
 }
 
 :root.light-mode {
@@ -58,20 +51,15 @@
 }
 
 :root.style-material {
-    --surface-outline: var(--nectar-border, rgba(255, 255, 255, 0.16));
+    --surface-outline: var(--nuvoraos-border, rgba(255, 255, 255, 0.16));
 }
 
 :root:is(.style-frosted, .style-liquid, .style-material, .light-mode) .edge-outline {
     display: block;
 }
 
-/* The notch measures its shape through this element, so it has to be laid out in every style */
-.nectar > .edge-outline {
-    display: block;
-}
-
 /* Material and light mode: plain fill, the outline replaces any rim or shadow */
-:root:is(.style-material, .light-mode) :is(.nectar, .dock, .volume-notch, .brightness-notch) {
+:root:is(.style-material, .light-mode) :is(.nuvoraos, .dock, .volume-notch, .brightness-notch) {
     box-shadow: none !important;
 }
 
@@ -84,7 +72,7 @@
 
 .volume-notch-wrapper,
 .brightness-notch-wrapper {
-    --surface-outline: var(--nectar-border, rgba(255, 255, 255, 0.12));
+    --surface-outline: var(--nuvoraos-border, rgba(255, 255, 255, 0.12));
 }
 
 .volume-notch,
@@ -96,29 +84,12 @@
 .volume-notch-flares::after,
 .brightness-notch::before,
 .brightness-notch::after {
-    background: var(--nectar-bg, rgba(0, 0, 0, 0.8)) !important;
-}
-
-/* Solid and Material notch: the plain fill is also drawn by the shape, so the flares and the album glow are part of it */
-:root:not(.style-frosted, .style-liquid) .nectar {
-    isolation: isolate;
-    background: transparent !important;
-}
-
-:root:not(.style-frosted, .style-liquid) .nectar::before,
-:root:not(.style-frosted, .style-liquid) .nectar::after {
-    display: none !important;
-}
-
-:root:not(.style-frosted, .style-liquid) .nectar > .surface-fill {
-    display: block;
-    background-color: var(--notch-bg, var(--nectar-bg, rgba(0, 0, 0, 0.8)));
-    transition: background-color 0.3s ease;
+    background: var(--nuvoraos-bg, rgba(0, 0, 0, 0.8)) !important;
 }
 
 /* ── Glass: the fill layer carries everything, the surface itself is clear ── */
 
-:root:is(.style-frosted, .style-liquid) :is(.nectar, .dock, .volume-notch, .brightness-notch) {
+:root:is(.style-frosted, .style-liquid) :is(.nuvoraos, .dock, .volume-notch, .brightness-notch) {
     isolation: isolate;
     background: transparent !important;
     background-image: none !important;
@@ -126,8 +97,8 @@
     border-color: transparent !important;
 }
 
-:root:is(.style-frosted, .style-liquid) :is(.nectar, .dock)::before,
-:root:is(.style-frosted, .style-liquid) :is(.nectar, .dock)::after,
+:root:is(.style-frosted, .style-liquid) :is(.nuvoraos, .dock)::before,
+:root:is(.style-frosted, .style-liquid) :is(.nuvoraos, .dock)::after,
 :root:is(.style-frosted, .style-liquid) .brightness-notch::before,
 :root:is(.style-frosted, .style-liquid) .brightness-notch::after,
 :root:is(.style-frosted, .style-liquid) .volume-notch-flares {
@@ -136,11 +107,11 @@
 
 :root:is(.style-frosted, .style-liquid) .surface-fill {
     display: block;
-    background-color: var(--surface-color, var(--nectar-bg, rgba(0, 0, 0, 0.8)));
+    background-color: var(--surface-color, var(--nuvoraos-bg, rgba(0, 0, 0, 0.8)));
 }
 
-.nectar > .surface-fill {
-    --surface-color: var(--notch-bg, var(--nectar-bg, rgba(0, 0, 0, 0.8)));
+.nuvoraos > .surface-fill {
+    --surface-color: var(--notch-bg, var(--nuvoraos-bg, rgba(0, 0, 0, 0.8)));
     --backdrop-y: var(--backdrop-top);
 }
 
@@ -157,15 +128,6 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 999px rgba(255, 255, 255, 0.33);
 }
 
-/* The notch hangs from the top edge of the screen, so it has no top sheen line */
-:root.style-frosted .nectar > .surface-fill {
-    box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.13);
-}
-
-:root.style-frosted.light-mode .nectar > .surface-fill {
-    box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.33);
-}
-
 /* Liquid: clear body, sheen and depth. The notch hangs from the top edge and the dock sits on the
    bottom edge, so each catches the light on the side facing away from the screen. */
 :root.style-liquid .surface-fill {
@@ -174,7 +136,7 @@
         linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 45%);
 }
 
-:root.style-liquid .nectar > .surface-fill {
+:root.style-liquid .nuvoraos > .surface-fill {
     background-image:
         linear-gradient(0deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 22px),
         linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 40px);
@@ -192,15 +154,15 @@
    x position is relative to the centre, so the flares leave it unchanged. While an app window is
    behind the surface, has-backdrop is dropped and the window shows through the tint. */
 
-:root.has-backdrop:is(.style-frosted, .style-liquid) :is(.nectar, .dock) {
-    --glass-tint: color-mix(in srgb, var(--notch-bg, var(--nectar-bg, rgba(0, 0, 0, 0.8))) 62%, transparent);
+:root.has-backdrop:is(.style-frosted, .style-liquid) :is(.nuvoraos, .dock) {
+    --glass-tint: color-mix(in srgb, var(--notch-bg, var(--nuvoraos-bg, rgba(0, 0, 0, 0.8))) 62%, transparent);
 }
 
 :root.has-backdrop:is(.style-frosted, .style-liquid) .dock {
-    --glass-tint: color-mix(in srgb, var(--nectar-bg, rgba(0, 0, 0, 0.8)) 62%, transparent);
+    --glass-tint: color-mix(in srgb, var(--nuvoraos-bg, rgba(0, 0, 0, 0.8)) 62%, transparent);
 }
 
-:root.has-backdrop:is(.style-frosted, .style-liquid) :is(.nectar, .dock) > .surface-fill {
+:root.has-backdrop:is(.style-frosted, .style-liquid) :is(.nuvoraos, .dock) > .surface-fill {
     background-color: transparent;
     background-size: auto, auto, auto, var(--backdrop-size);
     background-repeat: repeat, no-repeat, no-repeat, no-repeat;
@@ -208,7 +170,7 @@
     background-position: 0 0, 0 0, 0 0, var(--backdrop-x) var(--backdrop-y);
 }
 
-:root.has-backdrop.style-frosted :is(.nectar, .dock) > .surface-fill {
+:root.has-backdrop.style-frosted :is(.nuvoraos, .dock) > .surface-fill {
     background-image:
         var(--surface-grain),
         linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)),
@@ -216,7 +178,7 @@
         var(--backdrop-image);
 }
 
-:root.has-backdrop.style-frosted.light-mode :is(.nectar, .dock) > .surface-fill {
+:root.has-backdrop.style-frosted.light-mode :is(.nuvoraos, .dock) > .surface-fill {
     background-image:
         var(--surface-grain),
         linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.12)),
@@ -224,7 +186,7 @@
         var(--backdrop-image);
 }
 
-:root.has-backdrop.style-liquid .nectar > .surface-fill {
+:root.has-backdrop.style-liquid .nuvoraos > .surface-fill {
     background-image:
         linear-gradient(0deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 22px),
         linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 40px),
@@ -269,7 +231,7 @@
 }
 
 .light-mode .notch-ambient-glow::after {
-    background: radial-gradient(ellipse at center, transparent 25%, rgba(255, 255, 255, 0.3) 55%, rgba(255, 255, 255, 0.5) 100%);
+    background: radial-gradient(ellipse at center, transparent 25%, rgba(255, 255, 255, 0.3) 55%, var(--notch-bg, var(--nuvoraos-bg)) 88%);
 }
 
 :root:is(.style-frosted, .style-liquid) .dock:not(.dock-icon-only) .dock-icon {

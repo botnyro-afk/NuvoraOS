@@ -1,4 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
 
 /* Never start native image drags from the notch/player UI */
 img {
@@ -19,9 +22,7 @@ body,
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: transparent !important;
-    background-color: transparent !important;
-    color-scheme: dark;
+    background: transparent;
 }
 
 /* ─── Container ─────────────────────────────────────────────────────────── */
@@ -32,8 +33,7 @@ body,
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    pointer-events: none;
-    background: transparent !important;
+    pointer-events: auto;
     position: relative;
 }
 
@@ -50,19 +50,9 @@ body,
 }
 
 .splash-logo {
-    position: relative;
     width: 120px;
     height: 120px;
     object-fit: contain;
-}
-
-.splash-glow {
-    position: absolute;
-    width: 300px;
-    height: 300px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 68%);
-    pointer-events: none;
 }
 
 /* ─── Auto-Update Splash ─────────────────────────────────────────────────── */
@@ -83,8 +73,8 @@ body,
     flex-direction: column;
     align-items: center;
     padding: 28px 36px;
-    background: var(--nectar-bg, rgba(0, 0, 0, 0.8));
-    border: 1px solid var(--nectar-border, rgba(255, 255, 255, 0.1));
+    background: var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
+    border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
     border-radius: 20px;
 }
 
@@ -96,7 +86,7 @@ body,
 }
 
 .update-splash-text {
-    color: var(--nectar-text, rgba(255, 255, 255, 0.9));
+    color: var(--nuvoraos-text, rgba(255, 255, 255, 0.9));
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 14px;
     font-weight: 500;
@@ -107,14 +97,14 @@ body,
 .update-progress-bar {
     width: 200px;
     height: 4px;
-    background: var(--nectar-border, rgba(255, 255, 255, 0.1));
+    background: var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
     border-radius: 2px;
     overflow: hidden;
 }
 
 .update-progress-fill {
     height: 100%;
-    background: var(--nectar-highlight, var(--nectar-text, rgba(255, 255, 255, 0.9)));
+    background: var(--nuvoraos-highlight, var(--nuvoraos-text, rgba(255, 255, 255, 0.9)));
     border-radius: 2px;
     transition: width 0.3s ease;
 }
@@ -136,9 +126,9 @@ body,
   align-items: center;
   justify-content: space-between;
   padding: 16px 0 14px;
-  background: var(--nectar-bg, rgba(0, 0, 0, 0.8));
+  background: var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
   border-radius: 0 18px 18px 0;
-  border: 1px solid var(--nectar-border, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
   border-left: none;
   border-top: none;
   border-bottom: none;
@@ -167,7 +157,7 @@ body,
   left: 0;
   width: 13px;
   height: 13px;
-  background: var(--nectar-bg, rgba(0, 0, 0, 0.8));
+  background: var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
   pointer-events: none;
 }
 
@@ -179,11 +169,11 @@ body,
     radial-gradient(
       circle at 13px 0px,
       transparent 12px,
-      var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px,
-      var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px,
+      var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px,
+      var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px,
       transparent 14px
     ),
-    var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .volume-notch-flares::after {
@@ -194,11 +184,11 @@ body,
     radial-gradient(
       circle at 13px 13px,
       transparent 12px,
-      var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px,
-      var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px,
+      var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px,
+      var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px,
       transparent 14px
     ),
-    var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .volume-notch-content-group {
@@ -224,7 +214,7 @@ body,
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--nectar-text, white);
+  color: var(--nuvoraos-text, white);
   opacity: 0.6;
   cursor: pointer;
   transition:
@@ -256,7 +246,7 @@ body,
   bottom: 0;
   left: 0;
   width: 100%;
-  background: var(--nectar-highlight, var(--nectar-text, white));
+  background: var(--nuvoraos-highlight, var(--nuvoraos-text, white));
   border-radius: 20px;
 }
 
@@ -271,7 +261,7 @@ body,
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--nectar-text, white);
+  color: var(--nuvoraos-text, white);
   cursor: pointer;
 }
 
@@ -364,7 +354,7 @@ body,
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--nectar-border, rgba(255, 255, 255, 0.2)) transparent;
+  scrollbar-color: var(--nuvoraos-border, rgba(255, 255, 255, 0.2)) transparent;
 }
 
 /* Same height and offset as .volume-notch-device so both rows line up. */
@@ -379,7 +369,7 @@ body,
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--nectar-text-muted, rgba(255, 255, 255, 0.6));
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.6));
   font-size: 10px;
   font-weight: 600;
   font-family:
@@ -400,8 +390,8 @@ body,
 }
 
 .volume-panel-header.clickable:hover {
-  background: var(--nectar-group-bg, rgba(255, 255, 255, 0.06));
-  color: var(--nectar-text, white);
+  background: var(--nuvoraos-group-bg, rgba(255, 255, 255, 0.06));
+  color: var(--nuvoraos-text, white);
 }
 
 .volume-panel-header svg {
@@ -426,7 +416,7 @@ body,
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--nectar-border, rgba(255, 255, 255, 0.2)) transparent;
+  scrollbar-color: var(--nuvoraos-border, rgba(255, 255, 255, 0.2)) transparent;
 }
 
 .volume-device-row {
@@ -440,7 +430,7 @@ body,
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--nectar-text, white);
+  color: var(--nuvoraos-text, white);
   font-size: 11px;
   font-weight: 500;
   font-family:
@@ -455,11 +445,11 @@ body,
 }
 
 .volume-device-row:hover {
-  background: var(--nectar-group-bg, rgba(255, 255, 255, 0.06));
+  background: var(--nuvoraos-group-bg, rgba(255, 255, 255, 0.06));
 }
 
 .volume-device-row.selected {
-  background: var(--nectar-border, rgba(255, 255, 255, 0.12));
+  background: var(--nuvoraos-border, rgba(255, 255, 255, 0.12));
   font-weight: 600;
   cursor: default;
 }
@@ -481,7 +471,7 @@ body,
 }
 
 .volume-mixer-empty {
-  color: var(--nectar-text-muted, rgba(255, 255, 255, 0.6));
+  color: var(--nuvoraos-text-muted, rgba(255, 255, 255, 0.6));
   font-size: 11px;
   font-weight: 500;
   font-family:
@@ -523,7 +513,7 @@ body,
   bottom: 0;
   left: 0;
   width: 100%;
-  background: var(--nectar-highlight, var(--nectar-text, white));
+  background: var(--nuvoraos-highlight, var(--nuvoraos-text, white));
   border-radius: 20px;
   pointer-events: none;
 }
@@ -542,7 +532,7 @@ body,
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--nectar-text, white);
+  color: var(--nuvoraos-text, white);
   cursor: pointer;
 }
 
@@ -560,8 +550,8 @@ body,
   align-items: center;
   justify-content: center;
   border-radius: 5px;
-  background: var(--nectar-border, rgba(255, 255, 255, 0.15));
-  color: var(--nectar-text, white);
+  background: var(--nuvoraos-border, rgba(255, 255, 255, 0.15));
+  color: var(--nuvoraos-text, white);
   font-size: 9px;
   font-weight: 700;
   font-family:
@@ -627,9 +617,9 @@ body,
     align-items: center;
     justify-content: space-between;
     padding: 16px 0;
-    background: var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    background: var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
     border-radius: 18px 0 0 18px;
-    border: 1px solid var(--nectar-border, rgba(255, 255, 255, 0.1));
+    border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
     border-right: none;
     width: 42px;
     height: 196px;
@@ -644,7 +634,7 @@ body,
     right: 0;
     width: 13px;
     height: 13px;
-    background: var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    background: var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
     pointer-events: none;
 }
 
@@ -653,8 +643,8 @@ body,
     -webkit-mask-image: radial-gradient(circle at 0px 0px, transparent 12px, black 13px);
     mask-image: radial-gradient(circle at 0px 0px, transparent 12px, black 13px);
     background:
-        radial-gradient(circle at 0px 0px, transparent 12px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
-        var(--nectar-bg, rgba(0, 0, 0, 0.8));
+        radial-gradient(circle at 0px 0px, transparent 12px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
+        var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .brightness-notch::after {
@@ -662,8 +652,8 @@ body,
     -webkit-mask-image: radial-gradient(circle at 0px 13px, transparent 12px, black 13px);
     mask-image: radial-gradient(circle at 0px 13px, transparent 12px, black 13px);
     background:
-        radial-gradient(circle at 0px 13px, transparent 12px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
-        var(--nectar-bg, rgba(0, 0, 0, 0.8));
+        radial-gradient(circle at 0px 13px, transparent 12px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
+        var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .brightness-notch-content-group {
@@ -690,7 +680,7 @@ body,
     bottom: 0;
     left: 0;
     width: 100%;
-    background: var(--nectar-highlight, var(--nectar-text, white));
+    background: var(--nuvoraos-highlight, var(--nuvoraos-text, white));
     border-radius: 20px;
 }
 
@@ -700,7 +690,7 @@ body,
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--nectar-text, rgba(255, 255, 255, 0.95));
+    color: var(--nuvoraos-text, rgba(255, 255, 255, 0.95));
     margin-top: 10px;
 }
 
@@ -726,7 +716,7 @@ body,
 
 .side-right .volume-notch {
   border-radius: 18px 0 0 18px;
-  border: 1px solid var(--nectar-border, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
   border-right: none;
   border-top: none;
   border-bottom: none;
@@ -747,16 +737,16 @@ body,
   -webkit-mask-image: radial-gradient(circle at 0px 0px, transparent 12px, black 13px);
   mask-image: radial-gradient(circle at 0px 0px, transparent 12px, black 13px);
   background:
-    radial-gradient(circle at 0px 0px, transparent 12px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
-    var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    radial-gradient(circle at 0px 0px, transparent 12px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
+    var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .side-right .volume-notch-flares::after {
   -webkit-mask-image: radial-gradient(circle at 0px 13px, transparent 12px, black 13px);
   mask-image: radial-gradient(circle at 0px 13px, transparent 12px, black 13px);
   background:
-    radial-gradient(circle at 0px 13px, transparent 12px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
-    var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    radial-gradient(circle at 0px 13px, transparent 12px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
+    var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .side-right .volume-notch-content-group {
@@ -775,7 +765,7 @@ body,
 
 .side-left .brightness-notch {
   border-radius: 0 18px 18px 0;
-  border: 1px solid var(--nectar-border, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--nuvoraos-border, rgba(255, 255, 255, 0.1));
   border-left: none;
 }
 
@@ -789,14 +779,222 @@ body,
   -webkit-mask-image: radial-gradient(circle at 13px 0px, transparent 12px, black 13px);
   mask-image: radial-gradient(circle at 13px 0px, transparent 12px, black 13px);
   background:
-    radial-gradient(circle at 13px 0px, transparent 12px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
-    var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    radial-gradient(circle at 13px 0px, transparent 12px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
+    var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
 }
 
 .side-left .brightness-notch::after {
   -webkit-mask-image: radial-gradient(circle at 13px 13px, transparent 12px, black 13px);
   mask-image: radial-gradient(circle at 13px 13px, transparent 12px, black 13px);
   background:
-    radial-gradient(circle at 13px 13px, transparent 12px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nectar-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
-    var(--nectar-bg, rgba(0, 0, 0, 0.8));
+    radial-gradient(circle at 13px 13px, transparent 12px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 12.7px, var(--nuvoraos-border, rgba(255, 255, 255, 0.1)) 13.3px, transparent 14px),
+    var(--nuvoraos-bg, rgba(0, 0, 0, 0.8));
+}
+
+/* ============ Game boost banner ============ */
+/* Blur-free on purpose: it sits on top of a running game, and any
+   backdrop-filter here would force a blur pass over the game frame every tick.
+   Depth comes from gradients and layered shadows instead. */
+/* Centering shell: full-width, so the card stays dead-centre at the very top
+   of the screen (the notch position). The entry animation lives here instead
+   of on the card, because a motion transform on the card itself would override
+   its horizontal centering. */
+.perf-notice-wrap {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    right: 0;
+    z-index: 10000;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.perf-notice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 17px 12px 12px;
+    border-radius: 16px;
+    background:
+        linear-gradient(180deg, rgba(30, 33, 47, 0.972), rgba(14, 16, 23, 0.988));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow:
+        0 24px 54px -10px rgba(0, 0, 0, 0.78),
+        0 5px 16px rgba(0, 0, 0, 0.42),
+        0 0 0 1px rgba(129, 158, 255, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        inset 0 -18px 30px -22px rgba(96, 165, 250, 0.32);
+    pointer-events: none;
+    overflow: hidden;
+    min-width: 336px;
+    transform-origin: top center;
+    animation: nuvoraosPerfCardIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Specular hairline along the top edge: makes the card read as a real surface
+   rather than a flat rectangle. */
+.perf-notice::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(180, 205, 255, 0.55), transparent);
+    pointer-events: none;
+}
+
+.perf-notice-glow {
+    position: absolute;
+    inset: -70% -12% auto -12%;
+    height: 150%;
+    background:
+        radial-gradient(55% 100% at 16% 0%, rgba(96, 165, 250, 0.30), transparent 68%),
+        radial-gradient(48% 100% at 62% 4%, rgba(167, 139, 250, 0.20), transparent 70%),
+        radial-gradient(42% 100% at 94% 0%, rgba(34, 211, 238, 0.14), transparent 72%);
+    pointer-events: none;
+}
+
+.perf-notice-icon {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    color: #f2f7ff;
+    background:
+        linear-gradient(158deg, rgba(96, 165, 250, 0.40), rgba(139, 124, 246, 0.26));
+    border: 1px solid rgba(163, 200, 255, 0.32);
+    box-shadow:
+        0 6px 16px rgba(59, 130, 246, 0.30),
+        inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    flex: 0 0 auto;
+    animation: nuvoraosPerfIconPulse 2.6s ease-in-out infinite;
+}
+
+.perf-notice-icon svg {
+    width: 19px;
+    height: 19px;
+    filter: drop-shadow(0 1px 3px rgba(147, 197, 253, 0.55));
+}
+
+.perf-notice-copy {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.perf-notice-title {
+    font-size: 13px;
+    font-weight: 620;
+    letter-spacing: 0.05px;
+    color: #fff;
+    line-height: 1.22;
+}
+
+.perf-notice-sub {
+    font-size: 10.8px;
+    font-weight: 450;
+    color: rgba(226, 236, 255, 0.6);
+    letter-spacing: 0.15px;
+    line-height: 1.32;
+}
+
+/* Live pip: a steady dot plus a ring that keeps expanding out of it. */
+.perf-notice-live {
+    position: relative;
+    margin-left: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 8px rgba(74, 222, 128, 0.65);
+    flex: 0 0 auto;
+}
+
+.perf-notice-live::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1px solid rgba(74, 222, 128, 0.55);
+    animation: nuvoraosPerfLiveRing 1.9s ease-out infinite;
+}
+
+/* Drain bar: starts full and empties exactly when the banner hides, so the
+   notice never feels like it vanished at random. */
+.perf-notice-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: linear-gradient(90deg, #60a5fa, #a78bfa 62%, #22d3ee);
+    box-shadow: 0 0 10px rgba(129, 158, 255, 0.55);
+    transform-origin: left center;
+    animation: nuvoraosPerfBar 5.2s linear forwards;
+}
+
+@keyframes nuvoraosPerfCardIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.965);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes nuvoraosPerfIconPulse {
+    0%, 100% {
+        box-shadow:
+            0 6px 16px rgba(59, 130, 246, 0.30),
+            inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    }
+    50% {
+        box-shadow:
+            0 6px 22px rgba(99, 152, 255, 0.52),
+            inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    }
+}
+
+@keyframes nuvoraosPerfLiveRing {
+    0% {
+        transform: scale(0.9);
+        opacity: 0.9;
+    }
+    70% {
+        transform: scale(1.75);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1.75);
+        opacity: 0;
+    }
+}
+
+@keyframes nuvoraosPerfBar {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .perf-notice {
+        animation: none;
+    }
+    .perf-notice-icon,
+    .perf-notice-live::after {
+        animation: none;
+    }
+    .perf-notice-progress {
+        animation: none;
+        opacity: 0.55;
+    }
 }

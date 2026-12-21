@@ -1,4 +1,4 @@
-import PlaySvg from './sf/play.fill.svg?react';
+import { Play } from 'lucide-react';
 
 interface PlayIconProps {
   size?: number;
@@ -6,5 +6,5 @@ interface PlayIconProps {
 }
 
 export function PlayIcon({ size = 14, className }: PlayIconProps) {
-  return <PlaySvg width={size} height={size} className={className} style={{ marginLeft: '1px' }} />;
+  return <Play size={size} fill="currentColor" strokeWidth={0} className={className} style={{ marginLeft: '1px' }} />;
 }

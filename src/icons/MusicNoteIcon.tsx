@@ -1,4 +1,4 @@
-import MusicNoteSvg from './sf/music.note.svg?react';
+import { Music } from 'lucide-react';
 
 interface MusicNoteIconProps {
   size?: number;
@@ -6,5 +6,5 @@ interface MusicNoteIconProps {
 }
 
 export function MusicNoteIcon({ size = 32, className }: MusicNoteIconProps) {
-  return <MusicNoteSvg width={size} height={size} className={className} />;
+  return <Music size={size} strokeWidth={2} className={className} />;
 }

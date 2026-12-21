@@ -9,7 +9,7 @@ export interface AgentActivity {
   project?: string;
   window?: number;
   detail?: string;
-  ask?: { id: number; tool?: string; detail?: string; questions?: { question: string; options: string[] }[] };
+  ask?: { id: number; tool?: string; detail?: string };
   cancelled?: number;
 }
 
@@ -48,27 +48,28 @@ export function AgentDot({ activity }: { activity: AgentActivity }) {
   return <span className={`agent-dot ${activity.state}`} title={useAgentLabel(activity)} />;
 }
 
+/** A ring that spins around the penguin while a task is running and settles
+ *  into a still, fully drawn circle once the agent is done or has failed. */
+export function AgentRing({ activity }: { activity: AgentActivity }) {
+  return (
+    <span className={`agent-ring ${activity.state}`} title={useAgentLabel(activity)}>
+      <AgentMascot activity={activity} />
+    </span>
+  );
+}
+
 export function AgentLeft({ activity, dot }: { activity: AgentActivity; dot: boolean }) {
   return (
     <>
-      <AgentMascot activity={activity} />
+      <AgentRing activity={activity} />
       {dot && <AgentDot activity={activity} />}
     </>
   );
 }
 
-export function AgentPanel({ activity, picks, onPick, onOpen, onDismiss, onAnswer }: { activity: AgentActivity; picks: number[]; onPick: (choices: number[]) => void; onOpen: () => void; onDismiss: () => void; onAnswer: (allow: boolean, choices?: number[]) => void }) {
+export function AgentPanel({ activity, onOpen, onDismiss, onAnswer }: { activity: AgentActivity; onOpen: () => void; onDismiss: () => void; onAnswer: (allow: boolean) => void }) {
   const t = useT();
   const { ask } = activity;
-  const questions = ask?.questions;
-  const step = picks.length;
-  const current = questions?.[step];
-  const options = current?.options;
-  const choose = (i: number) => {
-    const next = [...picks, i];
-    if (questions && next.length >= questions.length) onAnswer(true, next);
-    else onPick(next);
-  };
   return (
     <>
       <div className="agent-panel-head">
@@ -79,20 +80,7 @@ export function AgentPanel({ activity, picks, onPick, onOpen, onDismiss, onAnswe
         </div>
         <span className={`agent-dot ${activity.state}`} />
       </div>
-      {ask && current && options && (
-        <div className="agent-ask">
-          <span className="agent-ask-text">
-            {questions!.length > 1 && <em className="agent-step">{step + 1}/{questions!.length}</em>}
-            {current.question}
-          </span>
-          <div className="agent-options">
-            {options.map((label, i) => (
-              <button key={i} className="agent-btn agent-option" onClick={() => choose(i)}>{label}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      {ask && !questions && (
+      {ask && (
         <div className="agent-ask">
           {ask.tool && <b>{ask.tool}</b>}
           {ask.detail && <code>{ask.detail}</code>}
@@ -103,7 +91,7 @@ export function AgentPanel({ activity, picks, onPick, onOpen, onDismiss, onAnswe
           <span className="agent-ask-text">{activity.detail}</span>
         </div>
       )}
-      {!questions && <div className="agent-panel-actions">
+      <div className="agent-panel-actions">
         {ask ? (
           <>
             <button className="agent-btn primary" onClick={() => onAnswer(true)}>{t("agent.allow")}</button>
@@ -112,7 +100,7 @@ export function AgentPanel({ activity, picks, onPick, onOpen, onDismiss, onAnswe
         ) : null}
         <button className={`agent-btn${ask ? "" : " primary"}`} onClick={onOpen} disabled={!activity.window}>{t("agent.open")}</button>
         {!ask && <button className="agent-btn" onClick={onDismiss}>{t("agent.dismiss")}</button>}
-      </div>}
+      </div>
     </>
   );
 }

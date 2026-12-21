@@ -34,7 +34,11 @@ unsafe fn device_name(device: &IMMDevice) -> String {
     let Ok(mut value) = store.GetValue(&PKEY_DEVICE_FRIENDLY_NAME) else { return "Audio device".into() };
     let name = PropVariantToStringAlloc(&value)
         .ok()
-        .map(|s| String::from_utf16_lossy(s.as_wide()))
+        .map(|s| {
+            let text = String::from_utf16_lossy(s.as_wide());
+            CoTaskMemFree(Some(s.0 as *const _));
+            text
+        })
         .unwrap_or_else(|| "Audio device".into());
     let _ = PropVariantClear(&mut value);
     name

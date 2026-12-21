@@ -1,0 +1,1410 @@
+.season-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  border-radius: var(--season-radius, 18px);
+  clip-path: inset(-80px -64px -80px -64px);
+  transition: opacity 0.15s ease-out;
+}
+
+.season-layer.is-paused {
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+
+/* The collapsed dock keeps its season layer mounted at opacity 0 while its
+   simulation is paused. Without this, theme loops (arcane-twinkle, arcane-hover
+   and friends) kept animating SVG nodes and repainting their drop-shadow filter
+   on every display frame in a layer nobody can see. */
+.season-layer.is-paused,
+.season-layer.is-paused *,
+.season-layer.is-paused *::before,
+.season-layer.is-paused *::after {
+  animation-play-state: paused !important;
+}
+
+html.perf-lite .season-layer {
+  display: none !important;
+}
+
+.season-perimeter {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.season-perimeter-canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.season-perimeter-motion {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  transform-origin: 18px 18px;
+  will-change: transform;
+}
+
+/* Disable ornament CSS animations during the ~250ms open/close resize so live
+   contour updates don't spawn Web Animations on rebuilt frames, while keeping
+   full resting opacity and the theme's drop-shadow filter so the settle handoff
+   to the cached canvas is visually seamless. */
+.season-layer.is-resizing * {
+  animation: none !important;
+}
+
+.season-perimeter-dynamic {
+  transform-origin: 18px 18px;
+}
+
+.season-frost-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.season-snow-svg {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Vines and blooms sit ON the glass; shadow is handled by .season-perimeter. */
+.season-perim-vine {
+}
+
+.season-drift-path {
+  filter: drop-shadow(0 1px 2px rgba(100, 155, 220, 0.32));
+}
+
+/* The bank's own shadow on the glass: volume, not a drawn outline. */
+.season-drift-shadow {
+  fill: rgba(18, 30, 46, 0.5);
+  filter: blur(2.4px);
+}
+
+/* The crest gets a cool inner edge instead of pure white on white. */
+.season-drift-shine {
+  stroke: rgba(158, 202, 242, 0.75) !important;
+  stroke-width: 0.9 !important;
+}
+
+/* Ice crystals inside the snow bank: a slow twinkle, no movement. Tinted pale
+   blue so they stay visible on white snow. */
+.season-sparkle {
+  fill: #9ecdf2;
+  opacity: 0.08;
+  animation-name: season-sparkle-twinkle;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes season-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.06;
+  }
+  38% {
+    opacity: 0.95;
+  }
+  52% {
+    opacity: 0.6;
+  }
+  66% {
+    opacity: 0.28;
+  }
+}
+
+.season-icicle-node {
+  filter: drop-shadow(0 1px 2px rgba(100, 175, 240, 0.35));
+}
+
+.season-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  contain: layout style;
+}
+
+.season-flake {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.season-scattered,
+.season-ripple {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Snowflakes */
+.season-snow .season-flake {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 35%,
+    rgba(225, 242, 255, 0.72) 72%,
+    transparent 100%
+  );
+  box-shadow: 0 0 4px rgba(210, 236, 255, 0.55);
+}
+
+.season-snow .season-flake.season-variant-2 {
+  width: 4px;
+  height: 4px;
+}
+
+.season-snow .season-flake.season-variant-3 {
+  width: 6px;
+  height: 6px;
+}
+
+/* Aurora CSS consolidated below with perimeter animations */
+
+/* Delicate light rain streaks */
+.season-rain .season-flake {
+  width: 1.4px;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(195, 232, 255, 0) 0%,
+    rgba(185, 228, 255, 0.65) 55%,
+    rgba(235, 248, 255, 0.9) 100%
+  );
+}
+
+.season-rain .season-flake.season-variant-1 {
+  height: 9px;
+}
+
+.season-rain .season-flake.season-variant-3 {
+  height: 13px;
+}
+
+/* Autumn leaves */
+.season-leaves .season-flake {
+  width: 9px;
+  height: 6.5px;
+  border-radius: 0 75% 0 75%;
+  background: linear-gradient(135deg, #f39c2b, #c94722);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.season-leaves .season-flake.season-variant-1 {
+  background: linear-gradient(135deg, #ffca3a, #d96b1f);
+}
+
+.season-leaves .season-flake.season-variant-2 {
+  background: linear-gradient(135deg, #e05428, #9c2419);
+}
+
+.season-leaves .season-flake.season-variant-3 {
+  width: 7.5px;
+  height: 5.5px;
+  background: linear-gradient(135deg, #eb8a24, #b5451d);
+}
+
+/* Sakura blossom petals */
+.season-blossom .season-flake {
+  width: 7px;
+  height: 5px;
+  border-radius: 70% 10% 70% 10%;
+  background: linear-gradient(135deg, #ffe2ee, #ffa8cb);
+  box-shadow: 0 0 3px rgba(255, 190, 218, 0.45);
+}
+
+.season-blossom .season-flake.season-variant-2 {
+  width: 5.5px;
+  height: 4px;
+  background: linear-gradient(135deg, #fff0f6, #ffbfd8);
+}
+
+/* Ember: molten maple. Each leaf carries its own heat, so the fall reads as
+   live coals rather than orange paper. */
+.season-ember .season-flake {
+  width: 9px;
+  height: 6.5px;
+  border-radius: 0 75% 0 75%;
+  background: radial-gradient(circle at 30% 25%, #ffe6a4 0%, #ffa02e 42%, #d8400f 78%, #6f1002 100%);
+  box-shadow: 0 0 6px rgba(255, 138, 40, 0.55);
+}
+
+.season-ember .season-flake.season-variant-1 {
+  background: radial-gradient(circle at 35% 30%, #fff2c6 0%, #ffc247 40%, #e2571a 80%, #7d1503 100%);
+}
+
+.season-ember .season-flake.season-variant-2 {
+  width: 7px;
+  height: 5px;
+  background: radial-gradient(circle at 30% 30%, #ffd37a 0%, #ff8c22 45%, #b52c08 100%);
+}
+
+.season-ember .season-flake.season-variant-3 {
+  width: 7.5px;
+  height: 5.5px;
+  box-shadow: 0 0 7px rgba(255, 160, 60, 0.6);
+}
+
+/* Yozakura: petals that are lit from inside, falling through a night sky. */
+.season-yozakura .season-flake {
+  width: 7px;
+  height: 5px;
+  border-radius: 70% 10% 70% 10%;
+  background: radial-gradient(circle at 34% 28%, #fff6fd 0%, #ffc2e4 48%, #b9367c 100%);
+  box-shadow: 0 0 6px rgba(255, 150, 210, 0.55);
+}
+
+.season-yozakura .season-flake.season-variant-1 {
+  background: radial-gradient(circle at 34% 28%, #fffdf5 0%, #ffe0c2 50%, #c9741f 100%);
+  box-shadow: 0 0 6px rgba(255, 210, 150, 0.5);
+}
+
+.season-yozakura .season-flake.season-variant-2 {
+  width: 5.5px;
+  height: 4px;
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #ffd8ec 55%, #d3579a 100%);
+}
+
+.season-yozakura .season-flake.season-variant-3 {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe8 30%, rgba(255, 200, 140, 0.5) 70%, transparent 100%);
+  box-shadow: 0 0 6px rgba(255, 220, 160, 0.6);
+}
+
+/* Interactive cursor scatter sprites */
+.season-scattered[data-kind="snow"] {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 45%, rgba(215, 238, 255, 0.7) 100%);
+}
+
+.season-scattered[data-kind="shard"] {
+  width: 6px;
+  height: 8px;
+  clip-path: polygon(50% 0%, 100% 42%, 55% 100%, 0% 52%);
+  background: linear-gradient(135deg, #ffffff 10%, #c4e6ff 60%, #78b9ef 100%);
+  filter: drop-shadow(0 1px 2px rgba(120, 190, 255, 0.45));
+}
+
+.season-scattered[data-kind="ember"] {
+  width: 7px;
+  height: 5px;
+  border-radius: 0 75% 0 75%;
+  background: radial-gradient(circle at 32% 28%, #ffe8ae 0%, #ff9a2a 50%, #b92c06 100%);
+  box-shadow: 0 0 5px rgba(255, 140, 40, 0.6);
+}
+
+.season-scattered[data-kind="glow"] {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf2 25%, rgba(255, 196, 228, 0.85) 62%, rgba(255, 140, 200, 0.15) 100%);
+  box-shadow: 0 0 6px rgba(255, 170, 215, 0.6);
+}
+
+.season-pile-leaf[data-kind="glow"] {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffdf2 0%, #ffc7e6 55%, #c4498d 100%);
+  box-shadow: 0 0 3px rgba(255, 170, 215, 0.5);
+}
+
+.season-pile-leaf[data-kind="glow"][data-variant="1"] {
+  background: radial-gradient(circle at 35% 30%, #fffdf2 0%, #ffe3c4 55%, #d08a34 100%);
+  box-shadow: 0 0 3px rgba(255, 215, 160, 0.5);
+}
+
+.season-pile-leaf[data-kind="glow"][data-variant="2"] {
+  width: 4px;
+  height: 4px;
+}
+
+.season-pile-leaf[data-kind="glow"][data-variant="3"] {
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ffd9ee 50%, #b9367c 100%);
+}
+
+.season-scattered[data-kind="droplet"] {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #99d8ff 65%, rgba(120, 200, 255, 0.25) 100%);
+}
+
+.season-scattered[data-kind="leaf"] {
+  width: 8px;
+  height: 6px;
+  border-radius: 0 75% 0 75%;
+  background: linear-gradient(135deg, #f59b2c, #c43f20);
+}
+
+.season-scattered[data-kind="leaf"][data-variant="1"] {
+  background: linear-gradient(135deg, #ffd046, #d96c1d);
+}
+
+.season-scattered[data-kind="petal"] {
+  width: 6px;
+  height: 4.5px;
+  border-radius: 75% 15% 75% 15%;
+  background: linear-gradient(135deg, #ffe5f0, #ff9fc5);
+}
+
+.season-ripple {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  border: 1.2px solid rgba(185, 232, 255, 0.8);
+}
+
+/* ---------------------------------------------------------------------------
+   The heap leaves and petals settle into
+
+   Not a filled shape: one element per leaf, each with its own angle and shade,
+   using the same material as the falling ones. That is what makes it read as a
+   pile you could jump into instead of a painted band along the edge.
+   --------------------------------------------------------------------------- */
+
+.season-pile-leaf {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 9px;
+  height: 6.5px;
+  margin: -3.2px 0 0 -4.5px;
+  border-radius: 0 78% 0 78%;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* Autumn: four shades, so a heap has depth instead of one flat orange. */
+.season-pile-leaf[data-kind="leaf"] {
+  background: linear-gradient(135deg, #f39c2b, #c94722);
+}
+
+.season-pile-leaf[data-kind="leaf"][data-variant="1"] {
+  background: linear-gradient(135deg, #ffca3a, #d96b1f);
+}
+
+.season-pile-leaf[data-kind="leaf"][data-variant="2"] {
+  background: linear-gradient(135deg, #e05428, #9c2419);
+}
+
+.season-pile-leaf[data-kind="leaf"][data-variant="3"] {
+  width: 7.5px;
+  height: 5.5px;
+  background: linear-gradient(135deg, #eb8a24, #b5451d);
+}
+
+/* Spring: petals, a little smaller and softer than a leaf. */
+.season-pile-leaf[data-kind="petal"] {
+  width: 7px;
+  height: 5px;
+  margin: -2.5px 0 0 -3.5px;
+  border-radius: 70% 10% 70% 10%;
+  background: linear-gradient(135deg, #ffe2ee, #ffa8cb);
+  box-shadow: 0 0 3px rgba(255, 190, 218, 0.5);
+}
+
+.season-pile-leaf[data-kind="petal"][data-variant="1"] {
+  background: linear-gradient(135deg, #fff0f6, #ffbfd8);
+}
+
+.season-pile-leaf[data-kind="petal"][data-variant="2"] {
+  background: linear-gradient(135deg, #ffd9e8, #f78fb8);
+}
+
+.season-pile-leaf[data-kind="petal"][data-variant="3"] {
+  width: 5.5px;
+  height: 4px;
+  background: linear-gradient(135deg, #fff6fa, #ffd0e2);
+}
+
+/* ---------------------------------------------------------------------------
+   The snowball the pointer rolls
+
+   One element, scaled from the collected mass, with a handful of crumbs inside
+   that switch on as it grows. It sits on the ridge: the transform is written by
+   the frame loop and only ever moves it along the edge.
+   --------------------------------------------------------------------------- */
+
+.season-clump {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+.season-clump-part {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  transition: opacity 160ms ease-out;
+}
+
+/* Snow: a soft white ball with a cool underside and a few crumbs. */
+.season-snow .season-clump {
+  background: radial-gradient(circle at 34% 30%, #ffffff 0%, #f4fbff 42%, #d3ebfd 78%, #b6ddf8 100%);
+  box-shadow:
+    0 1px 3px rgba(120, 175, 225, 0.45),
+    inset 0 -2px 3px rgba(160, 205, 240, 0.5);
+}
+
+.season-snow .season-clump-part {
+  background: radial-gradient(circle at 40% 35%, #ffffff, #e6f4ff 70%, #cbe7fb 100%);
+  box-shadow: 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+/* Where the crumbs sit inside the ball. Fixed polar offsets, so the bundle
+   keeps a readable silhouette while the parent spins it. */
+.season-clump-part-0 { transform: translate(-3.6px, -3.2px); }
+.season-clump-part-1 { transform: translate(3.4px, -3.8px); }
+.season-clump-part-2 { transform: translate(4.1px, 2.2px); }
+.season-clump-part-3 { transform: translate(-2.6px, 3.9px); }
+.season-clump-part-4 { transform: translate(0.4px, -5.4px); }
+.season-clump-part-5 { transform: translate(-5.2px, 0.6px); }
+.season-clump-part-6 { transform: translate(2.4px, 5.1px); }
+.season-clump-part-7 { transform: translate(-1.2px, 0.2px); }
+
+/* ---------------------------------------------------------------------------
+   Easter egg: the snowman a full snowball is stacked into.
+   The element's origin is where the feet touch the ridge, so the frame loop
+   only has to write one translate + scale. `--p0..--p2` are the stacking
+   progress of the three balls, written per frame by the simulation; each ball
+   grows out of the one below it, so the snowman assembles bottom-up.
+   --------------------------------------------------------------------------- */
+.season-snowman {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 46px;
+  margin: -46px 0 0 -12px;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgba(70, 120, 170, 0.4));
+}
+
+/* Contact shadow, so it stands on the bank instead of floating over it. */
+.season-snowman::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 24px;
+  height: 5px;
+  margin-left: -12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(18, 40, 62, 0.4), transparent 72%);
+  transform: scale(var(--p0, 0), 1);
+}
+
+.season-snowman-ball {
+  position: absolute;
+  left: 50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #ffffff 0%, #f7fcff 46%, #dbedfc 80%, #c3e2f9 100%);
+  box-shadow:
+    inset 0 -2px 3px rgba(130, 180, 225, 0.55),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9),
+    0 -1px 1.5px rgba(120, 170, 215, 0.35);
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) scale(var(--p, 0));
+}
+
+.season-snowman-b0 { bottom: 0;     width: 21px; height: 21px; --p: var(--p0, 0); }
+.season-snowman-b1 { bottom: 16px;  width: 15px; height: 15px; --p: var(--p1, 0); }
+.season-snowman-b2 { bottom: 28px;  width: 11px; height: 11px; --p: var(--p2, 0); }
+
+.season-snowman-scarf {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  width: 14px;
+  height: 4px;
+  margin-left: -7px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e8593f, #ab2a17);
+  transform: scale(var(--p2, 0));
+  transform-origin: 50% 100%;
+}
+
+/* The loose end of the scarf, hanging on one side. */
+.season-snowman-scarf::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: 3px;
+  width: 4px;
+  height: 7px;
+  border-radius: 1px 1px 3px 3px;
+  background: linear-gradient(180deg, #d34a32, #9a2513);
+}
+
+.season-snowman-hat {
+  position: absolute;
+  left: 50%;
+  bottom: 37px;
+  width: 17px;
+  height: 2.5px;
+  margin-left: -8.5px;
+  border-radius: 1px;
+  background: #23272e;
+  opacity: var(--p2, 0);
+}
+
+.season-snowman-hat::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  bottom: 2.5px;
+  width: 9px;
+  height: 6px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #2c313a, #1b1e24);
+}
+
+.season-snowman-eye {
+  position: absolute;
+  bottom: 33px;
+  width: 1.8px;
+  height: 1.8px;
+  border-radius: 50%;
+  background: #262b33;
+  opacity: var(--p2, 0);
+}
+
+.season-snowman-eye-l { left: 7.6px; }
+.season-snowman-eye-r { left: 14.6px; }
+
+/* Carrot, pointing out to the side like a classic front-facing snowman. */
+.season-snowman-nose {
+  position: absolute;
+  left: 13px;
+  bottom: 30px;
+  width: 5px;
+  height: 3px;
+  background: linear-gradient(90deg, #ffb04a, #e2661c);
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+  opacity: var(--p2, 0);
+}
+
+/* ---------------------------------------------------------------------------
+   What a clicked snowman leaves behind
+
+   The three balls burst out and come down as snow, and the scarf and hat drop
+   onto the bar, sit there for a moment and then fade. They are separate pieces
+   with their own motion, so the burst reads as something coming apart rather
+   than a shape blinking out.
+   --------------------------------------------------------------------------- */
+
+.season-snowman-debris {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.season-snowman-debris[data-kind="ball"] {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ffffff 0%, #f4fbff 46%, #d5ecfd 82%, #bfe0f8 100%);
+  box-shadow:
+    inset 0 -2px 3px rgba(130, 180, 225, 0.5),
+    0 1px 2px rgba(90, 140, 190, 0.35);
+}
+
+.season-snowman-debris[data-kind="hat"] {
+  width: 17px;
+  height: 12px;
+  margin: -6px 0 0 -8.5px;
+}
+
+.season-snowman-debris[data-kind="hat"]::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 9px;
+  height: 8px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #2c313a, #1b1e24);
+}
+
+.season-snowman-debris[data-kind="hat"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 17px;
+  height: 2.5px;
+  border-radius: 1px;
+  background: #23272e;
+}
+
+.season-snowman-debris[data-kind="scarf"] {
+  width: 15px;
+  height: 5px;
+  margin: -2.5px 0 0 -7.5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e8593f, #ab2a17);
+}
+
+/* Gilded: Greek gold sparks and glints, no leaves. */
+.season-gilded .season-flake {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8d0 20%, #ffd257 55%, rgba(255, 190, 60, 0) 100%);
+  box-shadow: 0 0 5px rgba(255, 208, 90, 0.6);
+}
+.season-gilded .season-flake.season-variant-1 {
+  width: 3px;
+  height: 3px;
+}
+.season-gilded .season-flake.season-variant-2 {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  background: #ffe9a8;
+  box-shadow: none;
+}
+.season-gilded .season-scattered[data-kind="spark"] {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  background: #ffe9a8;
+}
+.season-gilded .season-perim-vine {
+  filter: drop-shadow(0 0 5px rgba(255, 200, 90, 0.4));
+}
+
+/* ---------------------------------------------------------------------------
+   Classical & Nocturne themes: eclipse (black), helios (solar halo).
+   --------------------------------------------------------------------------- */
+
+/* Black Eclipse: obsidian night with silver lunar stardust. */
+.season-eclipse .season-perim-vine {
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 3px rgba(220, 232, 250, 0.28));
+}
+.season-eclipse .season-flake {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 18%, #b8c8e0 55%, rgba(160, 180, 215, 0) 100%);
+  box-shadow: 0 0 4px rgba(215, 230, 255, 0.65);
+}
+.season-eclipse .season-flake.season-variant-1 {
+  width: 2.5px;
+  height: 2.5px;
+}
+.season-eclipse .season-flake.season-variant-2 {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+  background: #e8eef7;
+  box-shadow: 0 0 5px rgba(220, 235, 255, 0.55);
+}
+.season-eclipse .season-scattered[data-kind="spark"] {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+  background: #e8eef7;
+}
+
+/* Solar Halo (Helios): antique gold sunburst rays and warm halo glints. */
+.season-helios .season-perim-vine {
+  filter: drop-shadow(0 1.5px 3px rgba(70, 40, 5, 0.55)) drop-shadow(0 0 6px rgba(245, 185, 53, 0.38));
+}
+.season-helios .season-flake {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff9d6 20%, #f5b935 58%, rgba(245, 185, 53, 0) 100%);
+  box-shadow: 0 0 5px rgba(245, 185, 53, 0.6);
+}
+.season-helios .season-flake.season-variant-1 {
+  width: 3px;
+  height: 3px;
+}
+.season-helios .season-flake.season-variant-2 {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  background: #fff3c4;
+}
+.season-helios .season-scattered[data-kind="spark"] {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  background: #fff3c4;
+}
+
+/* Aurora (Free showcase): luminous northern lights motes, polar crystals & swaying prisms. */
+.season-aurora .season-perim-vine {
+  filter: drop-shadow(0 1.5px 3px rgba(4, 14, 28, 0.7)) drop-shadow(0 0 6px rgba(46, 230, 166, 0.36)) drop-shadow(0 0 9px rgba(129, 140, 248, 0.24));
+}
+
+.aurora-twinkle {
+  animation: aurora-twinkle 4.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes aurora-twinkle {
+  0%, 100% { opacity: 0.32; }
+  44% { opacity: 1; }
+  70% { opacity: 0.58; }
+}
+
+.aurora-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: aurora-sway 6.8s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-sway {
+  from { transform: rotate(-2.5deg); }
+  to { transform: rotate(2.5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-twinkle,
+  .aurora-sway {
+    animation: none;
+  }
+}
+
+.season-aurora .season-flake {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 18%,
+    rgba(94, 234, 212, 0.88) 56%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  box-shadow: 0 0 6px rgba(94, 234, 212, 0.65);
+}
+
+.season-aurora .season-flake.season-variant-1 {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  background: #e0fbfc;
+  box-shadow: 0 0 5px rgba(224, 251, 252, 0.72);
+}
+
+.season-aurora .season-flake.season-variant-2 {
+  width: 4.5px;
+  height: 4.5px;
+  background: radial-gradient(circle, #f5f3ff 20%, #a78bfa 62%, rgba(167, 139, 250, 0) 100%);
+  box-shadow: 0 0 6px rgba(167, 139, 250, 0.65);
+}
+
+.season-aurora .season-flake.season-variant-3 {
+  width: 4px;
+  height: 6.5px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  background: linear-gradient(180deg, #ffffff 0%, #67e8f9 55%, #818cf8 100%);
+  box-shadow: 0 0 6px rgba(103, 232, 249, 0.6);
+}
+
+.season-aurora .season-scattered[data-kind="spark"] {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  background: linear-gradient(135deg, #ffffff, #6ee7b7 55%, #a78bfa);
+  box-shadow: 0 0 5px rgba(94, 234, 212, 0.65);
+}
+
+/* Unified Theme Pets: walk/hop/flutter along the top ridge of the dock.
+   The box is bottom-aligned so every pet stands on the same line no matter
+   how tall its own artwork is; the svg fills the box height, width follows. */
+.season-crab {
+  position: absolute;
+  top: -26px;
+  left: -17px;
+  width: 34px;
+  height: 29px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 6;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78));
+  transition: opacity 0.25s ease;
+  will-change: transform;
+}
+
+.season-crab .nuvoraos-pack-pet-svg {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}
+
+.season-crab > svg,
+.season-crab .nuvoraos-pack-pet-svg > svg {
+  display: block;
+  height: 100%;
+  width: auto;
+  overflow: visible;
+}
+
+.season-crab .pet-wing-l {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: nuvoraosPetWingL 0.34s ease-in-out infinite alternate;
+}
+
+.season-crab .pet-wing-r {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: nuvoraosPetWingR 0.34s ease-in-out infinite alternate;
+}
+
+.season-crab .pet-claw-l {
+  transform-box: fill-box;
+  transform-origin: 80% 80%;
+  animation: nuvoraosPetClawL 2.1s ease-in-out infinite;
+}
+
+.season-crab .pet-claw-r {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  animation: nuvoraosPetClawR 2.1s ease-in-out infinite;
+}
+
+.season-crab .pet-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: nuvoraosPetBlink 4.2s ease-in-out infinite;
+}
+
+.season-crab .pet-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  animation: nuvoraosPetBreathe 2.4s ease-in-out infinite;
+}
+
+.season-crab .pet-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: nuvoraosPetSway 1.6s ease-in-out infinite;
+}
+
+.season-crab .pet-legs {
+  transform-box: fill-box;
+  transform-origin: 50% 30%;
+  animation: nuvoraosPetLegs 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes nuvoraosPetLegs {
+  0%   { transform: translateY(0px) scaleY(1); }
+  100% { transform: translateY(-0.6px) scaleY(0.95); }
+}
+
+@keyframes nuvoraosPetWingL {
+  0%   { transform: rotate(0deg) scaleX(1); }
+  100% { transform: rotate(-18deg) scaleX(0.68); }
+}
+
+@keyframes nuvoraosPetWingR {
+  0%   { transform: rotate(0deg) scaleX(1); }
+  100% { transform: rotate(18deg) scaleX(0.68); }
+}
+
+@keyframes nuvoraosPetClawL {
+  0%, 72%, 100% { transform: rotate(0deg); }
+  82%           { transform: rotate(-16deg) translateY(-0.5px); }
+  90%           { transform: rotate(4deg); }
+}
+
+@keyframes nuvoraosPetClawR {
+  0%, 72%, 100% { transform: rotate(0deg); }
+  82%           { transform: rotate(16deg) translateY(-0.5px); }
+  90%           { transform: rotate(-4deg); }
+}
+
+@keyframes nuvoraosPetBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.12); }
+}
+
+@keyframes nuvoraosPetBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.06, 0.94); }
+}
+
+@keyframes nuvoraosPetSway {
+  0%, 100% { transform: skewX(-4deg); }
+  50%      { transform: skewX(4deg); }
+}
+
+/* The black cat's tail: a lazy swish from the base, like a content cat. */
+.season-crab .pet-tail {
+  transform-box: fill-box;
+  transform-origin: 18% 88%;
+  animation: nuvoraosPetTail 1.35s ease-in-out infinite;
+}
+
+@keyframes nuvoraosPetTail {
+  0%, 100% { transform: rotate(-9deg); }
+  50%      { transform: rotate(12deg); }
+}
+
+/* The white rabbit's ears twitch now and then. */
+.season-crab .pet-ear-l,
+.season-crab .pet-ear-r {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.season-crab .pet-ear-l {
+  animation: nuvoraosPetEarL 3.4s ease-in-out infinite;
+}
+
+.season-crab .pet-ear-r {
+  animation: nuvoraosPetEarR 3.4s ease-in-out infinite;
+}
+
+@keyframes nuvoraosPetEarL {
+  0%, 82%, 100% { transform: rotate(0deg); }
+  87%           { transform: rotate(-8deg); }
+  92%           { transform: rotate(4deg); }
+}
+
+@keyframes nuvoraosPetEarR {
+  0%, 82%, 100% { transform: rotate(0deg); }
+  87%           { transform: rotate(8deg); }
+  92%           { transform: rotate(-4deg); }
+}
+
+.season-tumbleweed {
+  position: absolute;
+  top: -19px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  z-index: 6;
+  filter: drop-shadow(0 2px 3px rgba(14, 5, 2, 0.78));
+}
+
+.season-tumbleweed.season-tumbleweed-bottom {
+  top: auto;
+  bottom: -14px;
+}
+
+.season-tumbleweed svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.season-crab.season-pet-bottom {
+  top: auto;
+  bottom: -15px;
+}
+
+.season-crab .pet-tongue {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 0% 70%;
+  transform: scaleX(0);
+  transition: transform 0.14s ease-out, opacity 0.1s ease;
+}
+
+.season-crab.is-tongue .pet-tongue {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.season-crab .pet-web-thread {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.season-crab.is-webdrop .pet-web-thread {
+  opacity: 1;
+}
+
+.season-crab.is-curled svg {
+  transform: scale(0.86, 0.72) translateY(3px);
+  transition: transform 0.18s ease;
+}
+
+.season-crab.is-happy .pet-wing-l,
+.season-crab.is-happy .pet-wing-r {
+  animation-duration: 0.16s;
+}
+
+.season-crab.is-alert .pet-claw-l,
+.season-crab.is-alert .pet-claw-r {
+  animation-duration: 0.45s;
+}
+
+.season-pet-accessory {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.season-pet-accessory.acc-crown {
+  top: -7px;
+}
+
+.season-pet-accessory.acc-halo {
+  top: -8px;
+  animation: nuvoraosPetBreathe 2.4s ease-in-out infinite;
+}
+
+.season-pet-accessory.acc-glasses {
+  top: 4px;
+}
+
+.season-pet-accessory.acc-scarf {
+  bottom: 1px;
+}
+
+/* Accessory shapes, drawn in CSS so they scale with the sprite and never need
+   a second copy of the theme artwork. */
+.season-pet-accessory.acc-scarf {
+  width: 17px;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ff9a9a 0%, #d84a4f 60%, #a92f36 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.season-pet-accessory.acc-scarf::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: 3px;
+  width: 5px;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d84a4f, #a92f36);
+  transform: rotate(-12deg);
+}
+
+.season-pet-accessory.acc-glasses {
+  display: flex;
+  gap: 1.5px;
+}
+
+.season-pet-accessory.acc-glasses::before,
+.season-pet-accessory.acc-glasses::after {
+  content: "";
+  width: 7px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(14, 20, 34, 0.82);
+  border: 0.8px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+}
+
+.season-pet-accessory.acc-crown {
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 8px solid #f5c542;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+
+.season-pet-accessory.acc-halo {
+  width: 14px;
+  height: 5px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 236, 150, 0.95);
+  box-shadow: 0 0 6px rgba(255, 224, 120, 0.85);
+}
+
+/* Moods that change the whole sprite rather than one limb. */
+.season-crab.is-sleep {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 6px rgba(155, 190, 255, 0.34)) brightness(0.86) saturate(0.84);
+}
+
+.season-crab.is-sleep .pet-eye {
+  opacity: 0.25;
+  transform: scaleY(0.18);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.season-crab.is-sleep svg {
+  animation: nuvoraosPetSleepBreathe 3.8s ease-in-out infinite;
+}
+
+@keyframes nuvoraosPetSleepBreathe {
+  0%, 100% { transform: translateY(1.8px) scale(1.04, 0.90); }
+  50%      { transform: translateY(1.2px) scale(1.02, 0.94); }
+}
+
+.season-crab.is-sweat svg {
+  animation: nuvoraosPetSweatShiver 0.9s ease-in-out infinite;
+}
+
+@keyframes nuvoraosPetSweatShiver {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-0.6px); }
+  75%      { transform: translateX(0.6px); }
+}
+
+.season-crab.is-tired svg {
+  transform: translateY(1px) scaleY(0.94);
+  transform-origin: 50% 100%;
+  transition: transform 0.25s ease;
+}
+
+.season-crab.is-sitting svg {
+  transform: translateY(1.4px) scale(1.03, 0.93);
+  transform-origin: 50% 100%;
+  transition: transform 0.2s ease;
+}
+
+.season-pet-heart {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  font-size: 11px;
+  line-height: 1;
+  color: #ff5d8f;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.season-pet-heart-burst {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  font-size: 9.5px;
+  line-height: 1;
+  color: #ff85b3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.season-pet-heart-burst:nth-of-type(3) {
+  color: #ffd166;
+  font-size: 9px;
+}
+
+.season-crab.is-petted {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 8px rgba(255, 118, 168, 0.65));
+}
+
+.season-crab.is-petted svg {
+  animation: nuvoraosPetPetted 0.42s ease-out;
+}
+
+@keyframes nuvoraosPetPetted {
+  0%   { transform: scale(1, 1); }
+  35%  { transform: scale(1.14, 0.86) translateY(1.5px); }
+  70%  { transform: scale(0.96, 1.08) translateY(-1.5px); }
+  100% { transform: scale(1, 1); }
+}
+
+.season-crab.is-ecstatic {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 6px rgba(255, 175, 204, 0.4));
+}
+
+.season-crab.is-ecstatic .pet-tail,
+.season-crab.is-ecstatic .pet-wing-l,
+.season-crab.is-ecstatic .pet-wing-r {
+  animation-duration: 0.9s;
+}
+
+.season-crab.is-shy {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78)) saturate(0.84) brightness(0.94);
+}
+
+.season-pet-zzz {
+  position: absolute;
+  top: -12px;
+  left: 56%;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(205, 226, 255, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.season-crab.is-sleep .season-pet-zzz {
+  opacity: 1;
+}
+
+.season-pet-zzz > span {
+  display: inline-block;
+  opacity: 0;
+}
+
+.season-crab.is-sleep .season-pet-zzz > span {
+  animation: nuvoraosPetZzzFloat 2.4s ease-in-out infinite;
+}
+
+.season-crab.is-sleep .season-pet-zzz > span:nth-child(1) {
+  font-size: 8px;
+  animation-delay: 0s;
+}
+
+.season-crab.is-sleep .season-pet-zzz > span:nth-child(2) {
+  font-size: 10px;
+  animation-delay: 0.65s;
+}
+
+.season-crab.is-sleep .season-pet-zzz > span:nth-child(3) {
+  font-size: 8.5px;
+  animation-delay: 1.3s;
+}
+
+@keyframes nuvoraosPetZzzFloat {
+  0%   { transform: translateY(2px) scale(0.8); opacity: 0; }
+  35%  { opacity: 0.95; }
+  100% { transform: translateY(-9px) scale(1.1); opacity: 0; }
+}
+
+.season-pet-nametag {
+  position: absolute;
+  top: -19px;
+  left: 50%;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f6fb;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.season-crab:hover .season-pet-nametag,
+.season-crab.is-happy .season-pet-nametag {
+  opacity: 1;
+}
+
+.season-crab.is-speaking .season-pet-nametag {
+  opacity: 0 !important;
+}
+
+.season-pet-speech {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: rgba(16, 18, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f7f8fc;
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.48);
+  transition: opacity 0.18s ease;
+}
+
+/* Lifetime Audio-Reactive Aura & Dancing Pet Notes */
+.season-audio-aura {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  --aura-color: var(--nuvoraos-accent, rgba(255, 94, 138, 0.72));
+  box-shadow:
+    0 0 18px 2px color-mix(in srgb, var(--aura-color) 55%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--aura-color) 32%, transparent);
+}
+
+.season-lotus .season-audio-aura { --aura-color: #fb86ad; }
+.season-maple .season-audio-aura { --aura-color: #f59a3c; }
+.season-sakura .season-audio-aura { --aura-color: #ffb3cf; }
+.season-aurora .season-audio-aura { --aura-color: #2ee6a6; }
+.season-arcane .season-audio-aura { --aura-color: #f5c84c; }
+.season-christmas .season-audio-aura { --aura-color: #ff6b6b; }
+.season-rdr .season-audio-aura { --aura-color: #ff7a33; }
+.season-venom .season-audio-aura { --aura-color: #d8e6f5; }
+.season-blush .season-audio-aura { --aura-color: #ff85b3; }
+.season-gilded .season-audio-aura { --aura-color: #ffd166; }
+.season-snow .season-audio-aura { --aura-color: #93d5ff; }
+
+.season-pet-note {
+  position: absolute;
+  top: -12px;
+  left: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 8px var(--nuvoraos-accent, #ff5e8a), 0 1px 3px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 12;
+}
+
+.season-pet-note-bottom {
+  top: auto;
+  bottom: -12px;
+}

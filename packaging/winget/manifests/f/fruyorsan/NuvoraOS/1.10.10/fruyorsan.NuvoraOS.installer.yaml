@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: fruyorsan.NuvoraOS
+PackageVersion: 1.10.10
+InstallerType: nullsoft
+UpgradeBehavior: install
+ReleaseDate: 2026-12-02
+Installers:
+- Architecture: x64
+  Scope: user
+  InstallerUrl: https://github.com/botnyro-afk/NuvoraOS/releases/download/v1.10.10/NuvoraOS_1.10.10_x64-setup.exe
+  InstallerSha256: 629D8317D0A3751DA564A4921B4CDE32F0FE1BE0C2F7234D9011E6F686F63C42
+  InstallerSwitches:
+    Silent: /S
+    SilentWithProgress: /S
+  InstallationMetadata:
+    DefaultInstallLocation: '%LocalAppData%\NuvoraOS'
+  AppsAndFeaturesEntries:
+  - DisplayName: NuvoraOS
+    DisplayVersion: 1.10.10
+ManifestType: installer
+ManifestVersion: 1.28.0

@@ -1,4 +1,4 @@
-import BackwardSvg from './sf/backward.fill.svg?react';
+import { Rewind } from 'lucide-react';
 
 interface SkipBackIconProps {
   size?: number;
@@ -6,5 +6,5 @@ interface SkipBackIconProps {
 }
 
 export function SkipBackIcon({ size = 28, className }: SkipBackIconProps) {
-  return <BackwardSvg width={size} height={size / 2} className={className} />;
+  return <Rewind size={Math.round(size * 0.72)} fill="currentColor" strokeWidth={0} className={className} />;
 }

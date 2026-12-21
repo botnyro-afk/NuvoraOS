@@ -1,5 +1,4 @@
-import SpeakerWave2Svg from './sf/speaker.wave.2.fill.svg?react';
-import SpeakerSlashSvg from './sf/speaker.slash.fill.svg?react';
+import { Volume2, VolumeX } from 'lucide-react';
 
 interface SpeakerIconProps {
   size?: number;
@@ -10,6 +9,6 @@ interface SpeakerIconProps {
 
 export function SpeakerIcon({ size = 24, className, style, muted }: SpeakerIconProps) {
   return muted
-    ? <SpeakerSlashSvg width={size} height={size} className={className} style={style} />
-    : <SpeakerWave2Svg width={size} height={size} className={className} style={style} />;
+    ? <VolumeX size={size} strokeWidth={2} className={className} style={style} />
+    : <Volume2 size={size} strokeWidth={2} className={className} style={style} />;
 }

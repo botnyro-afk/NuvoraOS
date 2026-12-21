@@ -1,4 +1,4 @@
-import PauseSvg from './sf/pause.fill.svg?react';
+import { Pause } from 'lucide-react';
 
 interface PauseIconProps {
   size?: number;
@@ -6,5 +6,5 @@ interface PauseIconProps {
 }
 
 export function PauseIcon({ size = 14, className }: PauseIconProps) {
-  return <PauseSvg width={size} height={size} className={className} />;
+  return <Pause size={size} fill="currentColor" strokeWidth={0} className={className} />;
 }

@@ -1,4 +1,4 @@
-import HeadphonesSvg from './sf/headphones.svg?react';
+import { Headphones } from 'lucide-react';
 
 interface HeadphonesIconProps {
   size?: number;
@@ -7,5 +7,5 @@ interface HeadphonesIconProps {
 }
 
 export function HeadphonesIcon({ size = 24, className, style }: HeadphonesIconProps) {
-  return <HeadphonesSvg width={size} height={size} className={className} style={style} />;
+  return <Headphones size={size} strokeWidth={2} className={className} style={style} />;
 }

@@ -1,6 +1,5 @@
-use std::cmp::Ordering as CmpOrdering;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -9,27 +8,21 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{UpdaterBuilder, UpdaterExt};
 
 /// Minimum time between background update checks. Manual checks bypass this.
-/// Kept short so a freshly published release shows up the same day.
-const CHECK_INTERVAL_SECS: i64 = 30 * 60;
+const CHECK_INTERVAL_SECS: i64 = 2 * 60 * 60;
 /// Network timeout for a single manifest request.
-const CHECK_TIMEOUT_SECS: u64 = 20;
-/// Maximum time allowed for downloading and launching an update installer.
-const DOWNLOAD_TIMEOUT_SECS: u64 = 180;
-/// Number of attempts for manifest checks before surfacing an error.
-const MAX_CHECK_ATTEMPTS: usize = 2;
+const CHECK_TIMEOUT_SECS: u64 = 10;
 /// A release must be at least this old before auto-update installs it, so a
 /// broken release cannot reach everyone within minutes of being published.
-const MIN_AUTO_INSTALL_AGE_SECS: i64 = 24 * 60 * 60;
+const MIN_AUTO_INSTALL_AGE_SECS: i64 = 3 * 60 * 60;
 const STATE_FILE: &str = "update-state.json";
-const RELEASES_API: &str = "https://api.github.com/repos/botnyro-afk/NuvoraOS/releases?per_page=15";
-const STABLE_MANIFEST_URL: &str =
-    "https://github.com/botnyro-afk/NuvoraOS/releases/latest/download/latest.json";
-const RELEASES_PAGE: &str = "https://github.com/botnyro-afk/NuvoraOS/releases/latest";
+const RELEASES_API: &str = "https://api.github.com/repos/botnyro-afk/NuvoraOS/releases?per_page=10";
+/// Same manifest the updater installs from, also holds the release `notes`.
+const MANIFEST_URL: &str = "https://github.com/botnyro-afk/NuvoraOS/releases/latest/download/latest.json";
 
 /// Serializes manifest requests so concurrent callers share a single network hit.
 static CHECK_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static UPDATE_BUSY: AtomicBool = AtomicBool::new(false);
-static LAST_CHECK: Mutex<Option<UpdateCheckResult>> = Mutex::new(None);
+static LAST_CHECK: Mutex<Option<(String, UpdateCheckResult)>> = Mutex::new(None);
 
 #[derive(Clone, Default, Serialize)]
 pub struct UpdateCheckResult {
@@ -52,176 +45,50 @@ struct PersistedUpdateState {
     channel: String,
 }
 
-struct BusyGuard;
-
-impl Drop for BusyGuard {
-    fn drop(&mut self) {
-        UPDATE_BUSY.store(false, Ordering::SeqCst);
-    }
-}
-
-#[derive(Debug, Clone, Eq, PartialEq)]
-struct SemVer {
-    major: u64,
-    minor: u64,
-    patch: u64,
-    pre: Option<String>,
-}
-
-fn parse_semver(raw: &str) -> Option<SemVer> {
-    let trimmed = raw.trim().strip_prefix('v').unwrap_or(raw.trim());
-    let without_build = trimmed.split('+').next()?;
-    let (core, pre) = match without_build.split_once('-') {
-        Some((c, p)) if !p.is_empty() => (c, Some(p.to_string())),
-        Some(_) => return None,
-        None => (without_build, None),
-    };
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next()?.parse().ok()?;
-    let patch = parts.next()?.parse().ok()?;
-    if parts.next().is_some() {
-        return None;
-    }
-    Some(SemVer {
-        major,
-        minor,
-        patch,
-        pre,
-    })
-}
-
-fn cmp_prerelease(a: &str, b: &str) -> CmpOrdering {
-    for (pa, pb) in a.split('.').zip(b.split('.')) {
-        let ord = match (pa.parse::<u64>(), pb.parse::<u64>()) {
-            (Ok(na), Ok(nb)) => na.cmp(&nb),
-            (Ok(_), Err(_)) => CmpOrdering::Less,
-            (Err(_), Ok(_)) => CmpOrdering::Greater,
-            (Err(_), Err(_)) => pa.cmp(pb),
-        };
-        if ord != CmpOrdering::Equal {
-            return ord;
-        }
-    }
-    a.split('.').count().cmp(&b.split('.').count())
-}
-
-impl Ord for SemVer {
-    fn cmp(&self, other: &Self) -> CmpOrdering {
-        (self.major, self.minor, self.patch)
-            .cmp(&(other.major, other.minor, other.patch))
-            .then_with(|| match (&self.pre, &other.pre) {
-                (None, None) => CmpOrdering::Equal,
-                (None, Some(_)) => CmpOrdering::Greater,
-                (Some(_), None) => CmpOrdering::Less,
-                (Some(a), Some(b)) => cmp_prerelease(a, b),
-            })
-    }
-}
-
-impl PartialOrd for SemVer {
-    fn partial_cmp(&self, other: &Self) -> Option<CmpOrdering> {
-        Some(self.cmp(other))
-    }
-}
-
-pub fn is_newer_version(candidate: &str, current: &str) -> bool {
-    match (parse_semver(candidate), parse_semver(current)) {
-        (Some(cand), Some(curr)) => cand > curr,
-        _ => false,
-    }
-}
-
 fn prerelease_channel(app: &AppHandle) -> bool {
-    crate::utils::get_setting_str(app, "nectar-update-channel").as_deref() == Some("prerelease")
+    crate::utils::get_setting_str(app, "nuvoraos-update-channel").as_deref() == Some("prerelease")
 }
 
 fn channel_name(app: &AppHandle) -> &'static str {
     if prerelease_channel(app) { "prerelease" } else { "stable" }
 }
 
-/// Manifest of the highest-versioned release, pre-releases included (GitHub's `latest` skips them).
-async fn newest_release_manifest() -> Result<Option<(SemVer, tauri::Url)>, String> {
+/// Manifest of the newest release, pre-releases included (GitHub's `latest` skips them).
+async fn newest_release_manifest() -> Option<tauri::Url> {
     let client = reqwest::Client::builder()
         .user_agent("NuvoraOS")
         .timeout(Duration::from_secs(CHECK_TIMEOUT_SECS))
         .build()
-        .map_err(|e| format!("http client init failed: {e}"))?;
-
-    let resp = client
-        .get(RELEASES_API)
-        .header("Accept", "application/vnd.github+json")
-        .send()
-        .await
-        .map_err(|e| format!("releases API request failed: {e}"))?;
-
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let remaining = resp
-            .headers()
-            .get("x-ratelimit-remaining")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("?");
-        return Err(format!("GitHub releases API returned HTTP {status} (ratelimit remaining: {remaining})"));
-    }
-
-    let body = resp.text().await.map_err(|e| format!("failed reading releases body: {e}"))?;
-    let releases: Vec<serde_json::Value> =
-        serde_json::from_str(&body).map_err(|e| format!("invalid releases JSON: {e}"))?;
-
-    let best = releases
+        .ok()?;
+    let body = client.get(RELEASES_API).send().await.ok()?.text().await.ok()?;
+    let releases: Vec<serde_json::Value> = serde_json::from_str(&body).ok()?;
+    releases
         .iter()
         .filter(|release| release["draft"] != true)
-        .filter_map(|release| {
-            let tag = release["tag_name"].as_str()?;
-            let ver = parse_semver(tag)?;
-            let url = release["assets"].as_array()?.iter().find_map(|asset| {
+        .find_map(|release| {
+            release["assets"].as_array()?.iter().find_map(|asset| {
                 (asset["name"] == "latest.json")
                     .then(|| asset["browser_download_url"].as_str())
                     .flatten()
-                    .and_then(|u| u.parse::<tauri::Url>().ok())
-            })?;
-            Some((ver, url))
+                    .and_then(|url| url.parse().ok())
+            })
         })
-        .max_by(|a, b| a.0.cmp(&b.0));
-
-    Ok(best)
 }
 
-/// Updater for the chosen channel, falling back to stable if the release list cannot be read.
-async fn channel_updater(app: &AppHandle, timeout: Duration) -> UpdaterBuilder {
-    let builder = app.updater_builder().timeout(timeout);
+/// Updater for the chosen channel. A prerelease user is never silently moved to
+/// the stable feed: if the release list cannot be read we fail the check, so the
+/// UI says "could not check" instead of announcing a stable build.
+async fn channel_updater(app: &AppHandle) -> Result<UpdaterBuilder, String> {
+    let builder = app.updater_builder();
     if !prerelease_channel(app) {
-        return builder;
+        return Ok(builder);
     }
-    match newest_release_manifest().await {
-        Ok(Some((ver, url))) => {
-            crate::diagnostics::log(&format!(
-                "update: prerelease channel resolved v{}.{}.{}{}",
-                ver.major,
-                ver.minor,
-                ver.patch,
-                ver.pre.as_deref().map(|p| format!("-{p}")).unwrap_or_default()
-            ));
-            let mut endpoints = vec![url];
-            if let Ok(stable) = STABLE_MANIFEST_URL.parse::<tauri::Url>() {
-                if !endpoints.contains(&stable) {
-                    endpoints.push(stable);
-                }
-            }
-            builder
-                .endpoints(endpoints)
-                .unwrap_or_else(|_| app.updater_builder().timeout(timeout))
-        }
-        Ok(None) => {
-            crate::diagnostics::log("update: no prerelease manifest found, falling back to stable");
-            builder
-        }
-        Err(err) => {
-            crate::diagnostics::log(&format!("update: prerelease lookup failed ({err}), falling back to stable"));
-            builder
-        }
-    }
+    let url = newest_release_manifest()
+        .await
+        .ok_or_else(|| "could not read the prerelease list".to_string())?;
+    builder
+        .endpoints(vec![url])
+        .map_err(|error| error.to_string())
 }
 
 fn now_secs() -> i64 {
@@ -246,35 +113,18 @@ fn read_state(app: &AppHandle) -> PersistedUpdateState {
 }
 
 fn write_state(app: &AppHandle, state: &PersistedUpdateState) {
-    let Some(path) = state_path(app) else { return };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let Ok(content) = serde_json::to_string(state) else { return };
-    let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, &content).is_ok() {
-        if std::fs::rename(&tmp, &path).is_err() {
-            let _ = std::fs::write(&path, &content);
-            let _ = std::fs::remove_file(&tmp);
+    if let Some(path) = state_path(app) {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
         }
-    } else {
-        let _ = std::fs::write(&path, &content);
+        if let Ok(content) = serde_json::to_string(state) {
+            let _ = std::fs::write(path, content);
+        }
     }
 }
 
-fn clear_cached_available_version(app: &AppHandle) {
-    let mut state = read_state(app);
-    state.version.clear();
-    state.date.clear();
-    state.app_version = app.package_info().version.to_string();
-    write_state(app, &state);
-    if let Ok(mut cached) = LAST_CHECK.lock() {
-        *cached = Some(UpdateCheckResult::default());
-    }
-}
-
-fn result_from_state(state: &PersistedUpdateState, current_version: &str) -> UpdateCheckResult {
-    if state.version.is_empty() || !is_newer_version(&state.version, current_version) {
+fn result_from_state(state: &PersistedUpdateState) -> UpdateCheckResult {
+    if state.version.is_empty() {
         return UpdateCheckResult::default();
     }
     UpdateCheckResult {
@@ -289,37 +139,33 @@ fn result_from_state(state: &PersistedUpdateState, current_version: &str) -> Upd
 /// against the version currently running (so updating invalidates the cache).
 fn cached_result(app: &AppHandle) -> Option<UpdateCheckResult> {
     let state = read_state(app);
-    let now = now_secs();
-    if state.last_check == 0 || now < state.last_check || now - state.last_check >= CHECK_INTERVAL_SECS {
+    if state.last_check == 0 || now_secs() - state.last_check >= CHECK_INTERVAL_SECS {
         return None;
     }
-    let current = app.package_info().version.to_string();
-    if state.app_version != current || state.channel != channel_name(app) {
+    if state.app_version != app.package_info().version.to_string() || state.channel != channel_name(app) {
         return None;
     }
-    Some(result_from_state(&state, &current))
+    Some(result_from_state(&state))
 }
 
 pub fn release_is_old_enough(result: &UpdateCheckResult) -> bool {
     match result.date.as_deref().and_then(parse_rfc3339_utc) {
-        Some(published) => {
-            let now = now_secs();
-            now >= published && now - published >= MIN_AUTO_INSTALL_AGE_SECS
-        }
+        Some(published) => now_secs() - published >= MIN_AUTO_INSTALL_AGE_SECS,
         None => false,
     }
 }
 
-async fn fetch_update_once(app: &AppHandle, timeout: Duration) -> Result<Option<tauri_plugin_updater::Update>, String> {
-    let updater = channel_updater(app, timeout)
-        .await
-        .build()
-        .map_err(|e| format!("updater init failed: {e}"))?;
+/// Builds that must be replaced without waiting for the rollout gate and
+/// without asking. 1.10.6 shipped a season-layer regression (the notch showed a
+/// ghost outline over the top icons, the vine re-seeded itself on every size and
+/// the decorations ran at double speed), so every install of it is moved to the
+/// fixed build as soon as it starts, even with auto-update turned off.
+const BROKEN_VERSIONS: &[&str] = &["1.10.6"];
 
-    tokio::time::timeout(timeout, updater.check())
-        .await
-        .map_err(|_| "update check timed out".to_string())?
-        .map_err(|e| e.to_string())
+/// True when the running build is one of `BROKEN_VERSIONS`.
+pub fn running_build_is_broken(app: &AppHandle) -> bool {
+    let current = app.package_info().version.to_string();
+    BROKEN_VERSIONS.contains(&current.as_str())
 }
 
 /// Checks for an update at most once per `CHECK_INTERVAL_SECS` unless `force`
@@ -345,37 +191,14 @@ pub async fn check(app: &AppHandle, force: bool) -> Result<UpdateCheckResult, St
         }
     }
 
-    let channel = channel_name(app);
-    let current_version = app.package_info().version.to_string();
-    crate::diagnostics::log(&format!(
-        "update: checking for updates (force={force}, channel={channel}, current={current_version})"
-    ));
-
-    let mut last_err = String::new();
-    let mut update = None;
-    for attempt in 1..=MAX_CHECK_ATTEMPTS {
-        match fetch_update_once(app, Duration::from_secs(CHECK_TIMEOUT_SECS)).await {
-            Ok(found) => {
-                update = found;
-                last_err.clear();
-                break;
-            }
-            Err(err) => {
-                crate::diagnostics::log(&format!("update: check attempt {attempt}/{MAX_CHECK_ATTEMPTS} failed: {err}"));
-                last_err = err;
-                if attempt < MAX_CHECK_ATTEMPTS {
-                    tokio::time::sleep(Duration::from_millis(1500)).await;
-                }
-            }
-        }
-    }
-
-    if !last_err.is_empty() {
-        return Err(last_err);
-    }
+    let updater = channel_updater(app).await?.build().map_err(|e| e.to_string())?;
+    let update = tokio::time::timeout(Duration::from_secs(CHECK_TIMEOUT_SECS), updater.check())
+        .await
+        .map_err(|_| "update check timed out".to_string())?
+        .map_err(|e| e.to_string())?;
 
     let result = match &update {
-        Some(update) if is_newer_version(&update.version, &current_version) => UpdateCheckResult {
+        Some(update) => UpdateCheckResult {
             available: true,
             version: Some(update.version.clone()),
             date: update
@@ -385,13 +208,6 @@ pub async fn check(app: &AppHandle, force: bool) -> Result<UpdateCheckResult, St
                 .map(str::to_string),
             body: update.body.clone(),
         },
-        Some(update) => {
-            crate::diagnostics::log(&format!(
-                "update: ignoring remote version {} (not newer than {current_version})",
-                update.version
-            ));
-            UpdateCheckResult::default()
-        }
         None => UpdateCheckResult::default(),
     };
 
@@ -399,22 +215,14 @@ pub async fn check(app: &AppHandle, force: bool) -> Result<UpdateCheckResult, St
         app,
         &PersistedUpdateState {
             last_check: now_secs(),
-            app_version: current_version,
+            app_version: app.package_info().version.to_string(),
             version: result.version.clone().unwrap_or_default(),
             date: result.date.clone().unwrap_or_default(),
-            channel: channel.to_string(),
+            channel: channel_name(app).to_string(),
         },
     );
     if let Ok(mut cached) = LAST_CHECK.lock() {
-        *cached = Some(result.clone());
-    }
-    if result.available {
-        crate::diagnostics::log(&format!(
-            "update: available v{}",
-            result.version.as_deref().unwrap_or("?")
-        ));
-    } else {
-        crate::diagnostics::log("update: already up to date");
+        *cached = Some((channel_name(app).to_string(), result.clone()));
     }
     Ok(result)
 }
@@ -423,45 +231,23 @@ pub async fn check(app: &AppHandle, force: bool) -> Result<UpdateCheckResult, St
 /// launches the NSIS installer and terminates this process, which then
 /// relaunches the app; on other platforms this returns after restarting.
 pub async fn install(app: &AppHandle) -> Result<(), String> {
-    if !is_installed_copy() {
-        crate::diagnostics::log("update: this copy is not installed (portable or development build), opening the release page instead of running the installer");
-        let _ = tauri_plugin_opener::open_url(RELEASES_PAGE, None::<&str>);
-        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
-        return Ok(());
-    }
-    if install_needs_unavailable_elevation() {
-        let msg = "Administrator permission is required to update an all-users installation. Restart NuvoraOS as administrator or install the latest update manually.";
-        crate::diagnostics::log(&format!("update: blocked install — {msg}"));
-        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
-        return Err(msg.to_string());
-    }
     if UPDATE_BUSY.swap(true, Ordering::SeqCst) {
         return Err("an update is already in progress".to_string());
     }
-    let _busy_guard = BusyGuard;
-
     let result = install_inner(app).await;
+    UPDATE_BUSY.store(false, Ordering::SeqCst);
     if let Err(e) = &result {
         crate::diagnostics::log(&format!("update install failed: {e}"));
-        // Always dismiss the fullscreen overlay on failure so the user is never locked out.
-        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
     }
     result
-}
-
-fn is_installed_copy() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(PathBuf::from))
-        .is_some_and(|dir| crate::uninstall_registry::install_scope(&dir).is_some())
 }
 
 fn installer_scope_args() -> Vec<String> {
     let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)) else { return Vec::new() };
     let Some(all_users) = crate::uninstall_registry::install_scope(&dir) else { return Vec::new() };
     vec![
-        if all_users { "--all-users" } else { "--current-user" }.to_string(),
-        format!("--install-dir={}", dir.display()),
+        if all_users { "/ALLUSERS" } else { "/CURRENTUSER" }.to_string(),
+        format!("/D={}", dir.display()),
     ]
 }
 
@@ -475,105 +261,96 @@ async fn install_inner(app: &AppHandle) -> Result<(), String> {
     let _guard = CHECK_LOCK.lock().await;
 
     let hook_handle = app.clone();
-    let updater = channel_updater(app, Duration::from_secs(DOWNLOAD_TIMEOUT_SECS))
-        .await
+    let updater = channel_updater(app)
+        .await?
         .installer_args(installer_scope_args())
         .on_before_exit(move || {
-            crate::diagnostics::log("update: running pre-exit cleanup before launching installer");
-            clear_cached_available_version(&hook_handle);
+            crate::state::SHUTTING_DOWN.store(true, Ordering::Relaxed);
             let _ = hook_handle.emit("auto-update-status", serde_json::json!({ "status": "installing" }));
-            crate::commands::cleanup_before_external_exit(&hook_handle, true);
             hook_handle.cleanup_before_exit();
         })
         .build()
-        .map_err(|e| format!("updater build failed: {e}"))?;
+        .map_err(|e| e.to_string())?;
 
-    let update = tokio::time::timeout(Duration::from_secs(CHECK_TIMEOUT_SECS), updater.check())
+    let update = updater
+        .check()
         .await
-        .map_err(|_| "update check timed out".to_string())?
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "no update available".to_string())?;
 
-    let current_version = app.package_info().version.to_string();
-    if !is_newer_version(&update.version, &current_version) {
-        return Err(format!(
-            "remote version {} is not newer than current {current_version}",
-            update.version
-        ));
-    }
-
-    crate::diagnostics::log(&format!(
-        "update: downloading v{} (current v{current_version})",
-        update.version
-    ));
     let _ = app.emit("auto-update-status", serde_json::json!({ "status": "downloading", "progress": 0 }));
 
     let progress_handle = app.clone();
     let downloaded = Arc::new(AtomicU64::new(0));
     let downloaded_cb = downloaded.clone();
-    let last_pct = Arc::new(AtomicU32::new(0));
-    let last_pct_cb = last_pct.clone();
-    let last_milestone = Arc::new(AtomicU32::new(0));
-    let last_milestone_cb = last_milestone.clone();
-
-    tokio::time::timeout(
-        Duration::from_secs(DOWNLOAD_TIMEOUT_SECS),
-        update.download_and_install(
+    update
+        .download_and_install(
             move |chunk_len, total| {
                 let current = downloaded_cb.fetch_add(chunk_len as u64, Ordering::Relaxed) + chunk_len as u64;
                 if let Some(total) = total {
-                    if total > 0 {
-                        let progress = ((current.saturating_mul(100)) / total).min(100) as u32;
-                        let prev = last_pct_cb.swap(progress, Ordering::Relaxed);
-                        if progress != prev {
-                            let _ = progress_handle.emit(
-                                "auto-update-status",
-                                serde_json::json!({ "status": "downloading", "progress": progress }),
-                            );
-                        }
-                        let milestone = (progress / 25) * 25;
-                        if milestone >= 25 && milestone > last_milestone_cb.load(Ordering::Relaxed) {
-                            last_milestone_cb.store(milestone, Ordering::Relaxed);
-                            crate::diagnostics::log(&format!("update: download {milestone}% ({current}/{total} bytes)"));
-                        }
+                    // `checked_div` keeps a zero total from panicking; a zero
+                    // total just means the server did not send a length.
+                    if let Some(progress) = current.saturating_mul(100).checked_div(total) {
+                        let _ = progress_handle.emit(
+                            "auto-update-status",
+                            serde_json::json!({ "status": "downloading", "progress": progress as u32 }),
+                        );
                     }
                 }
             },
-            || {
-                crate::diagnostics::log("update: download verified, preparing installer");
-            },
-        ),
-    )
-    .await
-    .map_err(|_| "update download timed out".to_string())?
-    .map_err(|e| e.to_string())?;
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
 
     // Windows: `download_and_install` launches the installer and exits inside
-    // the plugin, so this is only reached on other platforms (or unexpected return).
-    #[cfg(not(windows))]
+    // the plugin, so this is only reached on other platforms. There the updater
+    // rewrites the running AppImage (or hands the .deb to dpkg) and returns, so
+    // the restart is ours to do.
+    //
+    // Both arms key off `nuvoraos_windows` rather than `windows` so the Linux arm is
+    // still type-checked on a Windows host by the NUVORAOS_FORCE_UNIX=1 check.
+    #[cfg(not(nuvoraos_windows))]
     {
+        crate::state::SHUTTING_DOWN.store(true, Ordering::Relaxed);
         let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
+        // The restart spawns the new binary while this process is still alive,
+        // so the single-instance lock has to go first or the new build sees a
+        // live PID and exits immediately.
+        crate::single_instance::release();
+        app.cleanup_before_exit();
         app.restart()
     }
 
-    #[cfg(windows)]
-    {
-        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
-        Ok(())
-    }
+    #[cfg(nuvoraos_windows)]
+    Ok(())
 }
 
-/// Startup entry point: always checks silently so the UI can show an update badge,
-/// and auto-installs only when the user enabled it and the release has aged.
+/// Startup entry point: always checks so the UI can show an update badge, and
+/// auto-installs only when the user enabled it and the release has aged -- except
+/// on a build listed in `BROKEN_VERSIONS`, which is replaced immediately whether
+/// or not auto-update is on, since leaving people on it is worse than a surprise
+/// restart.
 pub async fn run_startup_check(app: AppHandle) {
-    let auto_update = crate::utils::get_setting_str(&app, "nectar-auto-update").as_deref() == Some("true");
+    let forced = running_build_is_broken(&app);
+    let auto_update = forced || crate::utils::get_setting_str(&app, "nuvoraos-auto-update").as_deref() == Some("true");
 
-    let ready_to_install = |result: &UpdateCheckResult| prerelease_channel(&app) || release_is_old_enough(result);
+    if auto_update {
+        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "checking" }));
+    }
 
-    let result = match check(&app, false).await {
+    let ready_to_install = |result: &UpdateCheckResult| {
+        forced || prerelease_channel(&app) || release_is_old_enough(result)
+    };
+
+    // A broken build must not trust the cached "no update" answer it stored a
+    // minute ago: that cache is exactly what would keep everyone on it for a day.
+    let result = match check(&app, forced).await {
         Ok(result) => result,
-        Err(err) => {
-            crate::diagnostics::log(&format!("startup update check failed: {err}"));
+        Err(_) => {
+            if auto_update {
+                let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
+            }
             return;
         }
     };
@@ -581,18 +358,22 @@ pub async fn run_startup_check(app: AppHandle) {
     let _ = app.emit("update-available", &result);
 
     if !result.available {
+        if auto_update {
+            let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
+        }
         return;
     }
 
-    if auto_update && ready_to_install(&result) && !is_installed_copy() {
-        crate::diagnostics::log("auto-update: skipping silent install, this copy is not installed (portable or development build); leaving update available");
-    } else if auto_update && ready_to_install(&result) && install_needs_unavailable_elevation() {
+    if auto_update && ready_to_install(&result) && install_needs_unavailable_elevation() {
         crate::diagnostics::log("auto-update: skipping silent install, all-users install needs elevation this process doesn't have; leaving update available for manual install");
+        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
     } else if auto_update && ready_to_install(&result) {
-        // On Windows this exits the process inside the updater plugin on success.
-        if let Err(err) = install(&app).await {
-            crate::diagnostics::log(&format!("auto-update: install failed: {err}"));
+        // On Windows this never returns: the installer exits the process.
+        if install(&app).await.is_err() {
+            let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
         }
+    } else if auto_update {
+        let _ = app.emit("auto-update-status", serde_json::json!({ "status": "done" }));
     }
 }
 
@@ -608,17 +389,51 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     install(&app).await
 }
 
+/// Notes of the newest published release, for the notch "What's new" card.
+///
+/// Read from the same `latest.json` the updater installs from, so the card says
+/// exactly what that release says instead of a list baked into the binary.
+/// An empty string means "say nothing here"; the caller falls back to its own
+/// text.
+#[tauri::command]
+pub async fn release_notes() -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("NuvoraOS")
+        .timeout(Duration::from_secs(CHECK_TIMEOUT_SECS))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let body = client
+        .get(MANIFEST_URL)
+        .send()
+        .await
+        .map_err(|error| error.to_string())?
+        .text()
+        .await
+        .map_err(|error| error.to_string())?;
+    let manifest: serde_json::Value = serde_json::from_str(&body).map_err(|error| error.to_string())?;
+    // `notes` may be absent or non-string in an older manifest.
+    Ok(manifest["notes"].as_str().unwrap_or_default().to_string())
+}
+
 #[tauri::command]
 pub fn get_update_state(app: AppHandle) -> UpdateCheckResult {
-    let current = app.package_info().version.to_string();
+    let channel = channel_name(&app);
     if let Ok(cached) = LAST_CHECK.lock() {
-        if let Some(result) = cached.as_ref() {
-            if !result.available || result.version.as_deref().is_some_and(|v| is_newer_version(v, &current)) {
+        if let Some((cached_channel, result)) = cached.as_ref() {
+            if cached_channel == channel {
                 return result.clone();
             }
         }
     }
-    result_from_state(&read_state(&app), &current)
+    let state = read_state(&app);
+    // The state file survives the update it describes: right after installing
+    // 1.9.3 it still says "1.9.3 is available" (recorded while running 1.9.2),
+    // so the badge pointed at the build the user had just installed. Only trust
+    // state that was recorded against the version actually running and channel.
+    if state.app_version != app.package_info().version.to_string() || state.channel != channel {
+        return UpdateCheckResult::default();
+    }
+    result_from_state(&state)
 }
 
 fn parse_rfc3339_utc(value: &str) -> Option<i64> {
@@ -655,10 +470,129 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        days_from_civil, is_newer_version, parse_rfc3339_utc, parse_semver, release_is_old_enough,
-        result_from_state, PersistedUpdateState, UpdateCheckResult,
-    };
+    use super::{days_from_civil, parse_rfc3339_utc};
+
+    /// `cargo test` runs the test binary with the *package* directory as the
+    /// working directory, so a path typed relative to the repository root
+    /// (`src-tauri/target/...`) silently resolves to `src-tauri/src-tauri/...`.
+    /// Try the path as given, then relative to the package and its parent.
+    fn locate(path: &str) -> std::path::PathBuf {
+        let direct = std::path::PathBuf::from(path);
+        if direct.exists() {
+            return direct;
+        }
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for base in [manifest_dir, manifest_dir.parent().unwrap_or(manifest_dir)] {
+            let candidate = base.join(path);
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+        panic!("cannot find {path} from {}", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default());
+    }
+
+    /// End-to-end proof that a published release can actually be installed by
+    /// the updater: the signature must verify against the public key compiled
+    /// into the app, for the exact installer it was made for. A signing key
+    /// that no longer matches `tauri.conf.json` otherwise fails only at install
+    /// time on a user's machine, which is far too late to notice.
+    ///
+    /// Ignored by default because it needs real build output. Run it with
+    /// `NUVORAOS_UPDATE_MANIFEST=<latest.json>` or `NUVORAOS_UPDATE_SIGNATURE=<file.sig>`,
+    /// plus `NUVORAOS_UPDATE_ARTIFACT=<installer.exe>`:
+    ///   cargo test -- --ignored real_release_signature
+    #[test]
+    #[ignore]
+    fn real_release_signature_verifies() {
+        use base64::Engine;
+
+        let Ok(artifact_path) = std::env::var("NUVORAOS_UPDATE_ARTIFACT") else {
+            eprintln!("skipped: NUVORAOS_UPDATE_ARTIFACT not set");
+            return;
+        };
+
+        let conf: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json"))
+                .expect("read tauri.conf.json"),
+        )
+        .expect("parse tauri.conf.json");
+        let pubkey_b64 = conf["plugins"]["updater"]["pubkey"]
+            .as_str()
+            .expect("plugins.updater.pubkey");
+
+        // The field is the base64 of the whole minisign.pub file (comment line
+        // plus key line), not just the key.
+        let pubkey_text = base64::engine::general_purpose::STANDARD
+            .decode(pubkey_b64)
+            .expect("pubkey is base64");
+        let public_key = minisign_verify::PublicKey::decode(
+            std::str::from_utf8(&pubkey_text).expect("pubkey is utf-8"),
+        )
+        .expect("pubkey decodes");
+
+        // Two sources are accepted: the published `latest.json`, whose
+        // signature field is base64 of the signature text, and the `.sig` file
+        // the build writes next to the installer.
+        let signature_text: String;
+        if let Ok(manifest_path) = std::env::var("NUVORAOS_UPDATE_MANIFEST") {
+            let manifest: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(locate(&manifest_path)).expect("read manifest"),
+            )
+            .expect("parse manifest");
+            // The manifest key is the one the updater looks up on this platform
+            // (`linux-x86_64`, `windows-x86_64`, ...); tests that only pass a raw
+            // `.sig` do not need it.
+            let platform = std::env::var("NUVORAOS_UPDATE_PLATFORM").unwrap_or_else(|_| {
+                let os = if cfg!(windows) {
+                    "windows"
+                } else if cfg!(target_os = "macos") {
+                    "darwin"
+                } else {
+                    "linux"
+                };
+                let arch = if cfg!(target_arch = "x86_64") { "x86_64" } else { "aarch64" };
+                format!("{os}-{arch}")
+            });
+            let signature_b64 = manifest["platforms"][&platform]["signature"]
+                .as_str()
+                .expect("signature");
+            let decoded = base64::engine::general_purpose::STANDARD
+                .decode(signature_b64)
+                .expect("signature is base64");
+            signature_text = String::from_utf8(decoded).expect("signature is utf-8");
+        } else if let Ok(sig_path) = std::env::var("NUVORAOS_UPDATE_SIGNATURE") {
+            signature_text = std::fs::read_to_string(locate(&sig_path)).expect("read signature");
+        } else {
+            eprintln!("skipped: neither NUVORAOS_UPDATE_MANIFEST nor NUVORAOS_UPDATE_SIGNATURE is set");
+            return;
+        }
+
+        let signature =
+            minisign_verify::Signature::decode(signature_text.trim()).or_else(|error| {
+                // Tauri writes the `.sig` file as base64 of the signature text
+                // (that is also what the published asset contains), so accept
+                // both the text and its base64 form instead of guessing.
+                let Ok(decoded) = base64::engine::general_purpose::STANDARD
+                    .decode(signature_text.trim())
+                else {
+                    return Err(error);
+                };
+                let Ok(text) = String::from_utf8(decoded) else {
+                    return Err(error);
+                };
+                minisign_verify::Signature::decode(&text)
+            })
+            .expect("signature decodes");
+
+        let artifact = std::fs::read(locate(&artifact_path)).expect("read artifact");
+        if let Err(error) = public_key.verify(&artifact, &signature, true) {
+            panic!("the release signature does not verify with the pubkey in tauri.conf.json: {error}");
+        }
+        println!(
+            "signature verified for {} bytes ({artifact_path})",
+            artifact.len()
+        );
+    }
 
     #[test]
     fn parses_tauri_action_pub_date() {
@@ -681,43 +615,11 @@ mod tests {
     }
 
     #[test]
-    fn compares_semver_versions_accurately() {
-        assert!(is_newer_version("1.11.3", "1.11.2"));
-        assert!(is_newer_version("v1.12.0", "1.11.9"));
-        assert!(is_newer_version("1.12.0", "1.12.0-beta.1"));
-        assert!(is_newer_version("1.12.0-beta.10", "1.12.0-beta.2"));
-        assert!(!is_newer_version("1.11.2", "1.11.2"));
-        assert!(!is_newer_version("1.11.1", "1.11.2"));
-        assert!(!is_newer_version("1.11.2-rc.1", "1.11.2"));
-        assert!(parse_semver("invalid").is_none());
-    }
-
-    #[test]
-    fn ignores_stale_or_non_newer_cached_state() {
-        let state = PersistedUpdateState {
-            last_check: 100,
-            app_version: "1.11.2".into(),
-            version: "1.11.2".into(),
-            date: "2026-01-01T00:00:00Z".into(),
-            channel: "stable".into(),
-        };
-        assert!(!result_from_state(&state, "1.11.2").available);
-
-        let newer = PersistedUpdateState {
-            version: "1.11.3".into(),
-            ..state
-        };
-        assert!(result_from_state(&newer, "1.11.2").available);
-    }
-
-    #[test]
-    fn future_release_date_is_not_treated_as_aged() {
-        let result = UpdateCheckResult {
-            available: true,
-            version: Some("9.9.9".into()),
-            date: Some("2099-01-01T00:00:00Z".into()),
-            body: None,
-        };
-        assert!(!release_is_old_enough(&result));
+    fn broken_build_list_is_narrow() {
+        // The forced-update list must never contain the build that ships the fix,
+        // otherwise every launch would reinstall the same version in a loop.
+        let running = env!("CARGO_PKG_VERSION");
+        assert!(!super::BROKEN_VERSIONS.contains(&running));
+        assert!(super::BROKEN_VERSIONS.contains(&"1.10.6"));
     }
 }

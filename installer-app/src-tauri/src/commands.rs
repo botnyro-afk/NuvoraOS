@@ -61,7 +61,15 @@ pub fn relaunch_elevated(
     all_users: bool,
     desktop_shortcut: bool,
 ) -> Result<(), String> {
-    let mut args = vec![format!("--install-dir=\"{}\"", install_dir), "--auto-install".to_string()];
+    let safe_dir = {
+        let trimmed = install_dir.trim_end_matches(['\\', '/']);
+        if trimmed.len() == 2 && trimmed.ends_with(':') {
+            format!("{trimmed}\\\\")
+        } else {
+            trimmed.to_string()
+        }
+    };
+    let mut args = vec![format!("--install-dir=\"{}\"", safe_dir), "--auto-install".to_string()];
     if all_users {
         args.push("--all-users".to_string());
     }
@@ -109,17 +117,10 @@ pub async fn start_install(
 
     let install_path = std::path::PathBuf::from(&install_dir);
 
-    let _ = app.emit(
-        "install-progress",
-        ProgressEvent { stage: "extracting".into(), percent: 0.05, message: "Stopping running NuvoraOS...".into() },
-    );
-    tauri::async_runtime::spawn_blocking(crate::uninstall::stop_running_app)
-        .await
-        .map_err(|e| e.to_string())?;
-
     let app_extract = app.clone();
     let install_path_extract = install_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        crate::uninstall::stop_running_nuvoraos();
         crate::payload::extract(&install_path_extract, |p, msg| {
             let _ = app_extract.emit(
                 "install-progress",
@@ -140,14 +141,16 @@ pub async fn start_install(
 
     if let Some(dir) = crate::known_folders::start_menu_programs_dir(all_users) {
         let lnk = dir.join("NuvoraOS.lnk");
-        let _ = crate::shortcuts::create_shortcut(&lnk, &exe_path, "", &exe_path, "NuvoraOS");
-        let _ = std::fs::remove_file(dir.join("Nectar.lnk"));
+        if let Err(e) = crate::shortcuts::create_shortcut(&lnk, &exe_path, "", &exe_path, "NuvoraOS") {
+            eprintln!("Failed to create Start Menu shortcut {}: {e}", lnk.display());
+        }
     }
     if desktop_shortcut {
         if let Some(dir) = crate::known_folders::desktop_dir(all_users) {
             let lnk = dir.join("NuvoraOS.lnk");
-            let _ = crate::shortcuts::create_shortcut(&lnk, &exe_path, "", &exe_path, "NuvoraOS");
-            let _ = std::fs::remove_file(dir.join("Nectar.lnk"));
+            if let Err(e) = crate::shortcuts::create_shortcut(&lnk, &exe_path, "", &exe_path, "NuvoraOS") {
+                eprintln!("Failed to create Desktop shortcut {}: {e}", lnk.display());
+            }
         }
     }
 
@@ -157,7 +160,14 @@ pub async fn start_install(
     );
 
     let self_exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let _ = std::fs::copy(&self_exe, &uninstall_exe);
+    let same_exe = match (std::fs::canonicalize(&self_exe), std::fs::canonicalize(&uninstall_exe)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if !same_exe {
+        std::fs::copy(&self_exe, &uninstall_exe)
+            .map_err(|e| format!("Failed to copy uninstaller to {}: {e}", uninstall_exe.display()))?;
+    }
 
     let _ = std::fs::write(
         install_path.join(".install-scope"),
@@ -172,7 +182,7 @@ pub async fn start_install(
         display_name: "NuvoraOS",
         display_icon: &icon_str,
         display_version: env!("CARGO_PKG_VERSION"),
-        publisher: "NuvoraOS",
+        publisher: "fruyorsan",
         install_location: &install_location,
         uninstall_string: &uninstall_string,
         estimated_size_kb: size_kb,
@@ -269,16 +279,14 @@ pub async fn start_uninstall(app: tauri::AppHandle) -> Result<(), String> {
 
     let mut shortcuts = Vec::new();
     for all_users in [false, true] {
-        for name in ["NuvoraOS.lnk", "Nectar.lnk"] {
-            if let Some(dir) = crate::known_folders::start_menu_programs_dir(all_users) {
-                shortcuts.push(dir.join(name));
-            }
-            if let Some(dir) = crate::known_folders::legacy_start_menu_dir(all_users) {
-                shortcuts.push(dir.join(name));
-            }
-            if let Some(dir) = crate::known_folders::desktop_dir(all_users) {
-                shortcuts.push(dir.join(name));
-            }
+        if let Some(dir) = crate::known_folders::start_menu_programs_dir(all_users) {
+            shortcuts.push(dir.join("NuvoraOS.lnk"));
+        }
+        if let Some(dir) = crate::known_folders::legacy_start_menu_dir(all_users) {
+            shortcuts.push(dir.join("NuvoraOS.lnk"));
+        }
+        if let Some(dir) = crate::known_folders::desktop_dir(all_users) {
+            shortcuts.push(dir.join("NuvoraOS.lnk"));
         }
     }
 

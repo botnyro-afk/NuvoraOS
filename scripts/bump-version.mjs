@@ -26,8 +26,23 @@ function updateCargoToml() {
 function updateCargoLock(relativePath, packageName) {
   const path = resolve(root, relativePath);
   const content = readFileSync(path, "utf8");
-  const pattern = new RegExp(`(\\[\\[package\\]\\]\\nname = "${packageName}"\\nversion = ")[^"]*(")`);
-  writeFileSync(path, content.replace(pattern, `$1${version}$2`));
+  // Cargo writes CRLF on Windows, so a plain "\n" between the package header
+  // and the version never matched and every bump left the lockfile on the old
+  // version (the build then rewrote it, leaving the tree dirty).
+  const pattern = new RegExp(
+    `(\\[\\[package\\]\\]\\r?\\nname = "${packageName}"\\r?\\nversion = ")[^"]*(")`
+  );
+  const next = content.replace(pattern, `$1${version}$2`);
+  if (next === content) {
+    // Already at this version (a manual bump, or a re-run after the lock was
+    // rewritten by cargo): that is the desired state, not a failure. Only throw
+    // when the package itself is missing, which means the path is wrong.
+    if (!new RegExp(`\\[\\[package\\]\\]\\r?\\nname = "${packageName}"`).test(content)) {
+      throw new Error(`Could not update ${relativePath}: package "${packageName}" not found`);
+    }
+    return;
+  }
+  writeFileSync(path, next);
 }
 
 function updateInstallerCargoToml() {
@@ -56,11 +71,11 @@ updateCargoToml();
 updateCargoLock("src-tauri/Cargo.lock", "nuvoraos");
 updatePackageLockJson("package-lock.json");
 
-// installer-app varsa güncelle, yoksa atla
-try { updateJson("installer-app/package.json"); } catch {}
-try { updateJson("installer-app/src-tauri/tauri.conf.json"); } catch {}
-try { updateInstallerCargoToml(); } catch {}
-try { updateCargoLock("installer-app/src-tauri/Cargo.lock", "nuvoraos-installer"); } catch {}
-try { updatePackageLockJson("installer-app/package-lock.json"); } catch {}
+updateJson("installer-app/package.json");
+updateJson("installer-app/src-tauri/tauri.conf.json");
+updateInstallerCargoToml();
+updateCargoLock("installer-app/src-tauri/Cargo.lock", "nuvoraos-installer");
+updatePackageLockJson("installer-app/package-lock.json");
+updateReleaseBadge();
 
-console.log(`✅ Sürüm ${version} olarak güncellendi (package.json, tauri.conf.json, Cargo.toml, Cargo.lock)`);
+console.log(`Bumped package.json, tauri.conf.json, Cargo.toml, Cargo.lock and package-lock.json (main app + installer-app) to ${version}`);

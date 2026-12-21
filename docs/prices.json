@@ -1,0 +1,91 @@
+{
+  "updated": "2026-12-20",
+  "note": "Shelf prices for the app's Store tab. Edit this file and push to main; installed copies pick it up within a day, no release needed. Polar is still what charges the card - change the price there first, then here.",
+  "products": {
+    "41675fac-8c8a-47d0-9418-847a9153d28a": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "90eda4ed-e0c2-4e1c-8f21-6225fa5dbbfb": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "6962caf6-9d1e-4a06-99e6-22356856f912": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "05ab07ff-61a2-4d94-b50b-bba7baebb0dc": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "dfe63cb6-20c5-4257-883f-ce9bcfcdda10": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "73c4904d-41a4-47ec-a791-70bcbe4e476e": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "97b37ff3-7ef1-4404-8d9c-6da2c78d9406": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "0fb18cbb-3054-4147-a02d-a1c9b0a027af": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "f27e1837-e6ce-4c80-bc21-0ec775229752": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "535f5d48-5a15-47aa-b6eb-af2c2ed6f99c": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "a6933966-ba52-482e-9284-098386f4e40b": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "0e1f4999-c0a7-417c-bab9-8a08c41a4648": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "60a65570-5285-43e9-9627-a63390b4536f": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "458ba383-db23-4855-b39c-22cabc3edebc": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "0f22f08c-e99d-4e4d-afd5-6d5f0a381148": {
+      "price": "₺99",
+      "usd": "~$2.99",
+      "doner": "≈ 1 döner 🥙"
+    },
+    "6c94d978-b74a-44d9-97c4-22953b5b071a": {
+      "price": "₺149",
+      "usd": "~$4.49",
+      "doner": "≈ 1½ döner 🥙"
+    },
+    "fb370747-6e44-4de6-807e-46ec5fdbedfc": {
+      "price": "₺215",
+      "usd": "~$6.99",
+      "doner": "≈ 1 zurna 🌯"
+    }
+  }
+}
