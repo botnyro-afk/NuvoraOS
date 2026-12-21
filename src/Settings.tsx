@@ -181,7 +181,6 @@ function SettingsApp() {
               <span className="brand-name">NuvoraOS</span>
               <span className="brand-sub">{t("settings.subtitle")}</span>
             </div>
-            <span className="brand-ver-badge">v{__NUVORAOS_VERSION__}</span>
           </div>
 
           <div className="sidebar-search">
