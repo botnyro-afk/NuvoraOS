@@ -14,6 +14,10 @@
 
 [**İndir**](https://github.com/botnyro-afk/NuvoraOS/releases/latest) &nbsp;·&nbsp; [Ayarlar](SETTINGS.md) &nbsp;·&nbsp; [Linux](docs/linux.md) &nbsp;·&nbsp; [Hata bildir](https://github.com/botnyro-afk/NuvoraOS/issues)
 
+<br />
+
+<img src="docs/media/nuvoraos-promo.png" width="860" alt="NuvoraOS masaüstü görünümü" />
+
 </div>
 
 ## Özellikler
