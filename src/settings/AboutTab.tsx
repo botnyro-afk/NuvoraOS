@@ -7,6 +7,7 @@ import { SettingRow } from "./SettingRow";
 import { useT } from "../i18n";
 import { useNuvoraOSLogo } from "../nuvoraosLogo";
 import { DiscordIcon } from "../icons/DiscordIcon";
+import { useEntitlements } from "../store/entitlements";
 
 interface AboutTabProps {
   appVersion: string;
@@ -29,8 +30,7 @@ interface AboutTabProps {
   handleUninstallNuvoraOS: () => void;
 }
 
-export function AboutTab({
-  appVersion,
+export function AboutTab({  appVersion,
   autoUpdate,
   toggleAutoUpdate,
   prereleaseChannel,
@@ -51,6 +51,9 @@ export function AboutTab({
 }: AboutTabProps) {
   const t = useT();
   const nuvoraosLogo = useNuvoraOSLogo();
+  const entitlements = useEntitlements();
+  // Pro means any active paid licence: the Lifetime bundle or a theme/pet key.
+  const isPro = entitlements.allAccess || entitlements.themes.length > 0 || entitlements.pets;
   const [diagStatus, setDiagStatus] = useState<"idle" | "working" | "copied" | "error">("idle");
   const [hitboxLogging, setHitboxLogging] = useState(false);
   const [iconStatus, setIconStatus] = useState<"idle" | "working" | "done" | "error">("idle");
@@ -201,6 +204,9 @@ export function AboutTab({
         </div>
         <h1 className="about-title">NuvoraOS</h1>
         <p className="about-version">{t("about.version", { version: appVersion || "—" })}</p>
+        <span className={`about-tier ${isPro ? "about-tier--pro" : ""}`}>
+          {isPro ? "PRO" : t("about.free")}
+        </span>
         <button
           className={`update-pill update-pill--${updateStatus || "idle"}`}
           disabled={pillBusy}

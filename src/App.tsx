@@ -1644,6 +1644,24 @@ function App() {
   const [notchNotifPrivate, setNotchNotifPrivate] = useState(
     () => localStorage.getItem("nuvoraos-notch-notifications-private") === "true"
   );
+  // Notification-centre app switches, shared with the Settings window through
+  // the same settings file the rest of the app uses.
+  const readNotifList = (raw: string | null): string[] => {
+    try {
+      const parsed = JSON.parse(raw ?? "[]") as unknown;
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  };
+  const [notifKnownApps, setNotifKnownApps] = useState<string[]>(() =>
+    readNotifList(localStorage.getItem("nuvoraos-notif-known-apps"))
+  );
+  const [notifMutedApps, setNotifMutedApps] = useState<string[]>(() =>
+    readNotifList(localStorage.getItem("nuvoraos-notif-muted-apps"))
+  );
   const [activeNotif, setActiveNotif] = useState<{
     id: number;
     app: string;
@@ -1990,6 +2008,8 @@ function App() {
       "nuvoraos-media-lyrics": (v) => setLyricsOpen(v === true || v === "true"),
       "nuvoraos-notch-notifications": (v) => setNotchNotifsEnabled(v !== false && v !== "false"),
       "nuvoraos-notch-notifications-private": (v) => setNotchNotifPrivate(v === true || v === "true"),
+      "nuvoraos-notif-known-apps": (v) => setNotifKnownApps(readNotifList(v === null ? null : String(v))),
+      "nuvoraos-notif-muted-apps": (v) => setNotifMutedApps(readNotifList(v === null ? null : String(v))),
       "nuvoraos-notch-eyes": (v) => setNotchEyesEnabled(v !== false && v !== "false"),
       [NOTCH_EYE_COLOR_KEY]: (v) => setNotchEyeColor(normalizeNotchEyeColor(v == null ? null : String(v))),
       "nuvoraos-corners-enabled": setSettingsCornersEnabled,
@@ -3348,6 +3368,16 @@ function App() {
       "notch-notification",
       (event) => {
         if (!alive || !notchNotifsEnabled) return;
+        const appName = event.payload.app || "Windows";
+        // Per-app switches from the notification centre: a muted app is
+        // dropped before it is shown.
+        if (notifMutedApps.includes(appName)) return;
+        if (!notifKnownApps.includes(appName)) {
+          const next = [...notifKnownApps, appName];
+          setNotifKnownApps(next);
+          localStorage.setItem("nuvoraos-notif-known-apps", JSON.stringify(next));
+          invoke("save_setting", { key: "nuvoraos-notif-known-apps", value: JSON.stringify(next) }).catch(() => {});
+        }
         setActiveNotif(event.payload);
         if (notchMode === "peek") triggerEventPeek(4800);
         if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
@@ -3361,7 +3391,7 @@ function App() {
       unlisten.then((fn) => fn());
       if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     };
-  }, [isNotchWindow, notchNotifsEnabled, notchMode, triggerEventPeek]);
+  }, [isNotchWindow, notchNotifsEnabled, notifKnownApps, notifMutedApps, notchMode, triggerEventPeek]);
 
   // Music mode shows any time we have media info (playing or paused) and music mode setting is enabled
   const isMusicMode = mediaInfo.has_media && nuvoraosMode === 'music' && settingsMusicModeEnabled;

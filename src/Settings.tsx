@@ -2,13 +2,14 @@ import { StrictMode, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, emit } from "@tauri-apps/api/event";
-import { Settings, Palette, ShoppingBag, PanelTop, Monitor, Layers, Info } from "lucide-react";
+import { Settings, Palette, ShoppingBag, PanelTop, Monitor, Layers, Info, Bell } from "lucide-react";
 import { WindowControls } from "./components/WindowControls";
 import {
   useSettings,
   GeneralTab,
   AppearanceTab,
   StoreTab,
+  NotificationsTab,
   NotchTab,
   CalendarSyncPage,
   DockTab,
@@ -28,6 +29,7 @@ const TABS: { id: SettingsTab; labelKey: string; group: TabGroupId; icon: typeof
   { id: "general", labelKey: "tabs.general", group: "core", icon: Settings },
   { id: "appearance", labelKey: "tabs.appearance", group: "core", icon: Palette },
   { id: "store", labelKey: "tabs.store", group: "core", icon: ShoppingBag },
+  { id: "notifications", labelKey: "tabs.notifications", group: "system", icon: Bell },
   { id: "notch", labelKey: "tabs.notch", group: "surfaces", icon: PanelTop },
   { id: "dock", labelKey: "tabs.dock", group: "surfaces", icon: Monitor },
   { id: "overlays", labelKey: "tabs.overlays", group: "surfaces", icon: Layers },
@@ -43,6 +45,7 @@ const SEARCH_INDEX: { tab: SettingsTab; labelTr: string; labelEn: string; keywor
   { tab: "appearance", labelTr: "Mevsim Efekti (Kar / Sarmaşık / Yaprak / Çiçek)", labelEn: "Seasonal Effect (Snow / Ivy / Autumn / Blossom)", keywords: "season mevsim kar snow buz icicle yağmur rain sarmaşık ivy yaprak autumn sonbahar çiçek blossom" },
   { tab: "appearance", labelTr: "Vurgu Rengi ve Ölçek", labelEn: "Accent Colour & Scale", keywords: "accent vurgu color renk scale ölçek corners köşe saturation brightness" },
   { tab: "store", labelTr: "Mağaza ve Lisans", labelEn: "Store & Licence", keywords: "store shop buy purchase license licence key polar theme pet premium mağaza satın lisans anahtar tema" },
+  { tab: "notifications", labelTr: "Bildirimler", labelEn: "Notifications", keywords: "notification bildirim uygulama app izin permission pro discord" },
   { tab: "notch", labelTr: "Çentik Modu ve Medya", labelEn: "Notch Mode & Media", keywords: "notch çentik media müzik spotify battery pil notes notlar timer" },
   { tab: "notch", labelTr: "Takvim Senkronizasyonu", labelEn: "Calendar Sync", keywords: "calendar takvim event etkinlik google sync" },
   { tab: "dock", labelTr: "Dock Davranışı ve Simgeler", labelEn: "Dock Behaviour & Icons", keywords: "dock taskbar simge icon shortcut kısayol hide gizle magnify büyütme monitor" },
@@ -507,6 +510,19 @@ function SettingsApp() {
               toggleBrightnessOverlay={settings.toggleBrightnessOverlay}
               brightnessEdgeEnabled={settings.brightnessEdgeEnabled}
               toggleBrightnessEdge={settings.toggleBrightnessEdge}
+            />
+          )}
+          {activeTab === "notifications" && (
+            <NotificationsTab
+              notchNotifications={settings.notchNotifications}
+              toggleNotchNotifications={settings.toggleNotchNotifications}
+              notchNotificationsPrivate={settings.notchNotificationsPrivate}
+              toggleNotchNotificationsPrivate={settings.toggleNotchNotificationsPrivate}
+              notifKnownApps={settings.notifKnownApps}
+              notifMutedApps={settings.notifMutedApps}
+              toggleNotifApp={settings.toggleNotifApp}
+              enableAllNotifApps={settings.enableAllNotifApps}
+              testNotchNotification={settings.testNotchNotification}
             />
           )}
           {activeTab === "about" && (

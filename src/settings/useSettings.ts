@@ -26,6 +26,17 @@ function readBool(val: string | null): boolean {
   return val === "true";
 }
 
+/** JSON string list reader: a corrupt value is treated as an empty list. */
+function readStringList(val: string | null): string[] {
+  if (!val) return [];
+  try {
+    const parsed = JSON.parse(val) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Numeric setting reader that never yields NaN: an empty field or a corrupt
  * value falls back to the default instead of poisoning a slider (NaN opacity
  * and zoom produce invalid CSS and blank the surface). */
@@ -218,6 +229,14 @@ export function useSettings() {
   );
   const [notchNotificationsPrivate, setNotchNotificationsPrivate] = useState(
     () => localStorage.getItem("nuvoraos-notch-notifications-private") === "true"
+  );
+  // Per-app switches for the notification centre: `known` is every app that
+  // has sent a notification, `muted` is the ones the user turned off.
+  const [notifKnownApps, setNotifKnownApps] = useState<string[]>(() =>
+    readStringList(localStorage.getItem("nuvoraos-notif-known-apps"))
+  );
+  const [notifMutedApps, setNotifMutedApps] = useState<string[]>(() =>
+    readStringList(localStorage.getItem("nuvoraos-notif-muted-apps"))
   );
   const [notchEyesEnabled, setNotchEyesEnabled] = useState(
     () => localStorage.getItem("nuvoraos-notch-eyes") !== "false"
@@ -482,6 +501,8 @@ export function useSettings() {
       );
       apply(getVal("nuvoraos-notch-notifications"), setNotchNotifications, (v) => v !== "false");
       apply(getVal("nuvoraos-notch-notifications-private"), setNotchNotificationsPrivate, readBool);
+      apply(getVal("nuvoraos-notif-known-apps"), setNotifKnownApps, readStringList);
+      apply(getVal("nuvoraos-notif-muted-apps"), setNotifMutedApps, readStringList);
 
       const parsedWidgets = parseWidgetConfig(getVal("nuvoraos-status-widgets"));
       if (parsedWidgets) setStatusWidgets(parsedWidgets);
@@ -587,6 +608,8 @@ export function useSettings() {
     "nuvoraos-media-skin": (v) => setMediaSkin(v === "vinyl" || v === "cassette" ? v : "cover"),
     "nuvoraos-notch-notifications": (v) => setNotchNotifications(v !== false && v !== "false"),
     "nuvoraos-notch-notifications-private": (v) => setNotchNotificationsPrivate(v === true || v === "true"),
+    "nuvoraos-notif-known-apps": (v) => setNotifKnownApps(readStringList(v === null ? null : String(v))),
+    "nuvoraos-notif-muted-apps": (v) => setNotifMutedApps(readStringList(v === null ? null : String(v))),
     "nuvoraos-corners-enabled": setCornersEnabled,
     "nuvoraos-show-update-indicator": setShowUpdateIndicator,
     "nuvoraos-time-format-24h": setTimeFormat24h,
@@ -850,6 +873,21 @@ export function useSettings() {
     const next = !notchNotificationsPrivate;
     setNotchNotificationsPrivate(next);
     saveSetting("nuvoraos-notch-notifications-private", String(next));
+  };
+
+  /** Turns one app's notifications on or off (a muted app is skipped). */
+  const toggleNotifApp = (appName: string) => {
+    const next = notifMutedApps.includes(appName)
+      ? notifMutedApps.filter((name) => name !== appName)
+      : [...notifMutedApps, appName];
+    setNotifMutedApps(next);
+    saveSetting("nuvoraos-notif-muted-apps", JSON.stringify(next));
+  };
+
+  /** Unmutes everything, used by the "enable all" action. */
+  const enableAllNotifApps = () => {
+    setNotifMutedApps([]);
+    saveSetting("nuvoraos-notif-muted-apps", "[]");
   };
 
   const toggleNotchEyes = () => {
@@ -1596,6 +1634,10 @@ export function useSettings() {
     toggleNotchNotifications,
     notchNotificationsPrivate,
     toggleNotchNotificationsPrivate,
+    notifKnownApps,
+    notifMutedApps,
+    toggleNotifApp,
+    enableAllNotifApps,
     notchEyesEnabled,
     toggleNotchEyes,
     notchEyeColor,

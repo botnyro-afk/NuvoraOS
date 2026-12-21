@@ -1057,6 +1057,31 @@ input:checked + .slider:before {
   opacity: 0.85;
 }
 
+/* Membership chip under the version: neutral for the free build, a glowing
+   gradient for Pro so the licence state reads at a glance. */
+.about-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.about-tier--pro {
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, #b39dff 0%, #7c6cff 45%, #ff8fb3 100%);
+  box-shadow: 0 3px 14px rgba(124, 108, 255, 0.4);
+}
+
 .update-pill {
   margin-top: 10px;
   border: none;
@@ -5235,4 +5260,99 @@ input:checked + .slider:before {
   0%, 22%, 82%, 100% { transform: translateY(0); }
   38%, 62% { transform: translateY(-2px); }
   50% { transform: translateY(-3.5px); }
+}
+
+/* ------------------------------------------------------------ notifications */
+
+.pro-gate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  margin: 28px auto;
+  max-width: 420px;
+  padding: 30px 26px 26px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background:
+    radial-gradient(420px 220px at 50% -40%, rgba(124, 108, 255, 0.22), transparent 70%),
+    rgba(255, 255, 255, 0.035);
+  overflow: hidden;
+}
+
+.pro-gate-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fff;
+  background: linear-gradient(135deg, #b39dff, #7c6cff 55%, #ff8fb3);
+  box-shadow: 0 3px 12px rgba(124, 108, 255, 0.4);
+}
+
+.pro-gate-icon {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: #c9beff;
+  background: rgba(124, 108, 255, 0.14);
+  border: 1px solid rgba(124, 108, 255, 0.25);
+  margin-bottom: 6px;
+}
+
+.pro-gate h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pro-gate p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 320px;
+}
+
+.pro-gate-btn {
+  margin-top: 14px;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 22px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(135deg, #8b5cf6, #6d5cff);
+  box-shadow: 0 6px 18px rgba(109, 92, 255, 0.35);
+}
+
+.notif-status {
+  padding: 10px 14px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.notif-apps-desc,
+.notif-apps-empty {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
 }

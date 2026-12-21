@@ -1,0 +1,118 @@
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
+import { Bell, AppWindow, EyeOff, FlaskConical, Lock, Sparkles } from "lucide-react";
+import { SettingRow } from "./SettingRow";
+import { SettingSection } from "./SettingSection";
+import { useT } from "../i18n";
+import { DEV_UNLOCK, useEntitlements } from "../store/entitlements";
+
+interface NotificationsTabProps {
+  notchNotifications: boolean;
+  toggleNotchNotifications: () => void;
+  notchNotificationsPrivate: boolean;
+  toggleNotchNotificationsPrivate: () => void;
+  notifKnownApps: string[];
+  notifMutedApps: string[];
+  toggleNotifApp: (app: string) => void;
+  enableAllNotifApps: () => void;
+  testNotchNotification: () => void;
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+  return (
+    <label className="toggle-switch">
+      <input type="checkbox" checked={checked} onChange={onChange} />
+      <span className="slider"></span>
+    </label>
+  );
+}
+
+export function NotificationsTab({
+  notchNotifications,
+  toggleNotchNotifications,
+  notchNotificationsPrivate,
+  toggleNotchNotificationsPrivate,
+  notifKnownApps,
+  notifMutedApps,
+  toggleNotifApp,
+  enableAllNotifApps,
+  testNotchNotification,
+}: NotificationsTabProps) {
+  const t = useT();
+  const entitlements = useEntitlements();
+  // DEV_UNLOCK mirrors the paid themes in development builds; release builds
+  // fall back to the real licence state.
+  const isPro = DEV_UNLOCK || entitlements.allAccess || entitlements.themes.length > 0 || entitlements.pets;
+  const [listenerStatus, setListenerStatus] = useState("");
+
+  useEffect(() => {
+    invoke<string>("notifications_listener_status")
+      .then(setListenerStatus)
+      .catch(() => setListenerStatus("unsupported"));
+  }, []);
+
+  const statusText = (() => {
+    if (listenerStatus === "winrt-allowed") return t("notif.status.allowed");
+    if (listenerStatus === "winrt-denied") return t("notif.status.denied");
+    if (listenerStatus === "uia-fallback") return t("notif.status.fallback");
+    if (listenerStatus) return t("notif.status.unsupported");
+    return "";
+  })();
+
+  if (!isPro) {
+    return (
+      <div className="pro-gate">
+        <span className="pro-gate-badge">
+          <Sparkles size={12} strokeWidth={2.2} aria-hidden /> PRO
+        </span>
+        <div className="pro-gate-icon">
+          <Lock size={26} strokeWidth={1.8} />
+        </div>
+        <h3>{t("notif.pro.title")}</h3>
+        <p>{t("notif.pro.desc")}</p>
+        <button type="button" className="pro-gate-btn" onClick={() => void emit("settings-navigate", "store")}>
+          {t("notif.pro.cta")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SettingSection id="notif-general" title={t("notif.title")} defaultOpen>
+        <SettingRow icon={Bell} label={t("notif.show")} desc={t("notif.show.desc")}>
+          <Toggle checked={notchNotifications} onChange={toggleNotchNotifications} />
+        </SettingRow>
+        <SettingRow icon={EyeOff} label={t("notif.private")} desc={t("notif.private.desc")}>
+          <Toggle checked={notchNotificationsPrivate} onChange={toggleNotchNotificationsPrivate} />
+        </SettingRow>
+        <SettingRow icon={FlaskConical} label={t("notif.test")} desc={t("notif.test.desc")} action onClick={testNotchNotification} />
+        {statusText && <div className="notif-status">{statusText}</div>}
+      </SettingSection>
+
+      <SettingSection id="notif-apps" title={t("notif.apps")} defaultOpen>
+        <p className="notif-apps-desc">{t("notif.apps.desc")}</p>
+        {notifKnownApps.length === 0 && (
+          <p className="notif-apps-empty">{t("notif.apps.empty")}</p>
+        )}
+        {notifKnownApps.map((appName, index) => (
+          <SettingRow
+            key={appName}
+            icon={AppWindow}
+            label={appName}
+            divider={index < notifKnownApps.length - 1 || notifMutedApps.length > 0}
+          >
+            <Toggle
+              checked={!notifMutedApps.includes(appName)}
+              onChange={() => toggleNotifApp(appName)}
+            />
+          </SettingRow>
+        ))}
+        {notifMutedApps.length > 0 && (
+          <SettingRow icon={Bell} label={t("notif.apps.enableAll")} action divider={false} onClick={enableAllNotifApps} />
+        )}
+      </SettingSection>
+    </>
+  );
+}

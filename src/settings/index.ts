@@ -3,6 +3,7 @@ export { SettingRow } from "./SettingRow";
 export { GeneralTab } from "./GeneralTab";
 export { AppearanceTab } from "./AppearanceTab";
 export { StoreTab } from "./StoreTab";
+export { NotificationsTab } from "./NotificationsTab";
 export { NotchTab } from "./NotchTab";
 export { CalendarSyncPage } from "./CalendarSyncPage";
 export { DockTab } from "./DockTab";
