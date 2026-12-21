@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, X, FolderOpen, CheckCircle2, AlertTriangle, MessageSquareText } from "lucide-react";
+import { Minus, X, FolderOpen, CheckCircle2, AlertTriangle, MessageSquareText, User, Users, Check } from "lucide-react";
 import {
   type InitialState,
   type ProgressPayload,
@@ -40,21 +40,23 @@ const FEEDBACK_REASONS = [
 ];
 
 const screenVariants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
+  initial: { opacity: 0, y: 14, filter: "blur(6px)" },
+  animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+  exit: { opacity: 0, y: -10, filter: "blur(6px)" },
 };
+
+const transition = { duration: 0.32, ease: [0.32, 0.72, 0, 1] as const };
 
 function TitleBar({ title }: { title: string }) {
   return (
-    <div className="title-bar" data-tauri-drag-region>
-      <span className="title-text" data-tauri-drag-region>{title}</span>
-      <div className="title-bar-buttons">
+    <div className="topbar" data-tauri-drag-region>
+      <span className="topbar-title" data-tauri-drag-region>{title}</span>
+      <div className="topbar-buttons">
         <button className="chrome-btn" onClick={() => minimizeWindow()} title="Minimize">
-          <Minus size={13} strokeWidth={1.75} />
+          <Minus size={12} strokeWidth={2} />
         </button>
         <button className="chrome-btn chrome-btn-close" onClick={() => closeWindow()} title="Close">
-          <X size={13} strokeWidth={1.75} />
+          <X size={12} strokeWidth={2} />
         </button>
       </div>
     </div>
@@ -63,8 +65,9 @@ function TitleBar({ title }: { title: string }) {
 
 function Background() {
   return (
-    <div className="bg-blobs" aria-hidden>
-      <div className="blob blob-a" />
+    <div className="bg" aria-hidden>
+      <div className="bg-glow bg-glow-a" />
+      <div className="bg-glow bg-glow-b" />
     </div>
   );
 }
@@ -72,13 +75,13 @@ function Background() {
 function Logo({ size = 64, idle = false }: { size?: number; idle?: boolean }) {
   return (
     <motion.div
-      className={`logo-glow ${idle ? "logo-idle" : ""}`}
+      className={`app-icon ${idle ? "app-icon-idle" : ""}`}
       style={{ width: size, height: size }}
       initial={{ opacity: 0, scale: 0.7 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 220, damping: 18 }}
     >
-      <img src="/nuvoraos.png" alt="NuvoraOS" width={size * 0.72} height={size * 0.72} />
+      <img src="/nuvoraos.png" alt="NuvoraOS" width={size} height={size} draggable={false} />
     </motion.div>
   );
 }
@@ -101,7 +104,7 @@ function PrimaryButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const { className = "", ...rest } = props;
   return (
     <motion.button
-      whileHover={{ scale: 1.025 }}
+      whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
       className={`btn btn-primary ${className}`}
       {...(rest as any)}
@@ -113,7 +116,7 @@ function SecondaryButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const { className = "", ...rest } = props;
   return (
     <motion.button
-      whileHover={{ scale: 1.025 }}
+      whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
       className={`btn btn-secondary ${className}`}
       {...(rest as any)}
@@ -132,7 +135,7 @@ function Toggle({
 }) {
   return (
     <label className="toggle-row">
-      <span>{label}</span>
+      <span className="toggle-label">{label}</span>
       <span
         className={`toggle-track ${checked ? "on" : ""}`}
         role="switch"
@@ -148,7 +151,7 @@ function Toggle({
       >
         <motion.span
           className="toggle-thumb"
-          animate={{ x: checked ? 16 : 0 }}
+          animate={{ x: checked ? 17 : 0 }}
           transition={{ type: "spring", stiffness: 500, damping: 32 }}
         />
       </span>
@@ -296,6 +299,8 @@ export default function App() {
     setFeedbackSent(true);
   };
 
+  const version = state?.appVersion ? `v${state.appVersion}` : "";
+
   return (
     <div className="installer-window">
       <Background />
@@ -303,102 +308,130 @@ export default function App() {
       <div className="content">
         <AnimatePresence mode="wait">
           {screen === "loading" && (
-            <motion.div key="loading" className="centered muted" {...screenVariants}>
-              Loading...
+            <motion.div key="loading" className="screen centered muted" transition={transition} {...screenVariants}>
+              Loading…
             </motion.div>
           )}
 
           {screen === "welcome" && (
-            <motion.div key="welcome" className="screen welcome-screen" {...screenVariants}>
-              <Logo size={92} idle />
-              <h1>Welcome to NuvoraOS</h1>
-              <p className="muted">
-                This will install NuvoraOS {state?.appVersion ? `v${state.appVersion}` : ""} on your
-                computer.
-              </p>
-              <div className="spacer" />
-              <p className="installer-legal">
-                Free software under the GPLv3. The licence, third-party notices,
-                sale terms and privacy policy are installed next to NuvoraOS.
-              </p>
-              <div className="actions">
-                <SecondaryButton onClick={() => closeWindow()}>Cancel</SecondaryButton>
-                <PrimaryButton onClick={() => setScreen("options")}>Continue</PrimaryButton>
+            <motion.div key="welcome" className="screen" transition={transition} {...screenVariants}>
+              <div className="stage hello-stage">
+                <Logo size={84} idle />
+                <h1 className="hello-word">Hello</h1>
+                <p className="hello-sub">Welcome to NuvoraOS{version ? ` ${version}` : ""}</p>
+              </div>
+              <div className="bottom">
+                <p className="legal">
+                  Free software under the GPLv3. The licence, third-party notices, sale
+                  terms and privacy policy are installed next to NuvoraOS.
+                </p>
+                <div className="bottom-row">
+                  <PrimaryButton className="wide" onClick={() => setScreen("options")}>
+                    Continue
+                  </PrimaryButton>
+                </div>
               </div>
             </motion.div>
           )}
 
           {screen === "options" && (
-            <motion.div key="options" className="screen" {...screenVariants}>
-              <h2>Install options</h2>
+            <motion.div key="options" className="screen" transition={transition} {...screenVariants}>
+              <div className="stage stage-top">
+                <div className="page-head">
+                  <h1>Set up NuvoraOS</h1>
+                  <p className="muted">Choose how it should be installed on this PC.</p>
+                </div>
 
-              <label className="field-label">Install location</label>
-              <div className="path-row">
-                <input
-                  className="path-input"
-                  value={installDir}
-                  onChange={(e) => { setInstallDir(e.target.value); setDirTouched(true); }}
-                />
-                <button className="btn btn-icon" onClick={handleBrowse} title="Browse">
-                  <FolderOpen size={16} strokeWidth={1.75} />
-                </button>
-              </div>
+                <div className="group">
+                  <button
+                    type="button"
+                    className={`group-row selectable ${!allUsers ? "selected" : ""}`}
+                    onClick={() => handleToggleAllUsers(false)}
+                  >
+                    <span className="group-icon"><User size={16} strokeWidth={1.8} /></span>
+                    <span className="group-copy">
+                      <span className="group-title">Just me</span>
+                      <span className="group-sub">Installs for your account only, no admin needed</span>
+                    </span>
+                    <span className="check-mark">{!allUsers && <Check size={15} strokeWidth={2.4} />}</span>
+                  </button>
+                  <div className="group-sep" />
+                  <button
+                    type="button"
+                    className={`group-row selectable ${allUsers ? "selected" : ""}`}
+                    onClick={() => handleToggleAllUsers(true)}
+                  >
+                    <span className="group-icon"><Users size={16} strokeWidth={1.8} /></span>
+                    <span className="group-copy">
+                      <span className="group-title">All users</span>
+                      <span className="group-sub">Available to everyone on this PC, requires admin</span>
+                    </span>
+                    <span className="check-mark">{allUsers && <Check size={15} strokeWidth={2.4} />}</span>
+                  </button>
+                </div>
 
-              <div className="radio-group">
-                <label className={`radio-option ${!allUsers ? "selected" : ""}`}>
-                  <input type="radio" checked={!allUsers} onChange={() => handleToggleAllUsers(false)} />
-                  <div>
-                    <div className="radio-title">Just me</div>
-                    <div className="radio-sub muted">Installs for your account only, no admin needed</div>
+                <div className="group-label">Install location</div>
+                <div className="group group-row path-row">
+                  <input
+                    className="path-input"
+                    value={installDir}
+                    onChange={(e) => { setInstallDir(e.target.value); setDirTouched(true); }}
+                  />
+                  <button className="icon-btn" onClick={handleBrowse} title="Browse">
+                    <FolderOpen size={15} strokeWidth={1.8} />
+                  </button>
+                </div>
+
+                <div className="group">
+                  <div className="group-row">
+                    <span className="group-title">Create a desktop shortcut</span>
+                    <Toggle
+                      checked={desktopShortcut}
+                      onChange={setDesktopShortcut}
+                      label=""
+                    />
                   </div>
-                </label>
-                <label className={`radio-option ${allUsers ? "selected" : ""}`}>
-                  <input type="radio" checked={allUsers} onChange={() => handleToggleAllUsers(true)} />
-                  <div>
-                    <div className="radio-title">All users</div>
-                    <div className="radio-sub muted">Available to everyone on this PC, requires admin</div>
-                  </div>
-                </label>
+                </div>
               </div>
-
-              <Toggle
-                checked={desktopShortcut}
-                onChange={setDesktopShortcut}
-                label="Create a desktop shortcut"
-              />
-
-              <div className="spacer" />
-              <div className="actions">
-                <SecondaryButton onClick={() => setScreen("welcome")}>Back</SecondaryButton>
-                <PrimaryButton onClick={handleInstallClick}>Install</PrimaryButton>
+              <div className="bottom">
+                <div className="bottom-row">
+                  <SecondaryButton onClick={() => setScreen("welcome")}>Back</SecondaryButton>
+                  <PrimaryButton onClick={handleInstallClick}>Install</PrimaryButton>
+                </div>
               </div>
             </motion.div>
           )}
 
           {screen === "installing" && (
-            <motion.div key="installing" className="screen centered-screen" {...screenVariants}>
-              <Logo size={64} />
-              <div className="spacer-sm" />
-              <ProgressBar percent={progress.percent} />
-              <p className="muted progress-message">{progress.message || "Installing..."}</p>
+            <motion.div key="installing" className="screen centered" transition={transition} {...screenVariants}>
+              <Logo size={96} idle />
+              <div className="progress-wrap">
+                <ProgressBar percent={progress.percent} />
+                <p className="muted progress-message">{progress.message || "Installing…"}</p>
+              </div>
+              <p className="caption">This only takes a moment.</p>
             </motion.div>
           )}
 
           {screen === "finish" && (
-            <motion.div key="finish" className="screen welcome-screen" {...screenVariants}>
+            <motion.div key="finish" className="screen centered" transition={transition} {...screenVariants}>
               <motion.div
-                className="success-icon"
+                className="done-badge"
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: "spring", stiffness: 260, damping: 16 }}
               >
-                <CheckCircle2 size={56} strokeWidth={1.5} />
+                <CheckCircle2 size={34} strokeWidth={2} />
               </motion.div>
               <h1>NuvoraOS is installed</h1>
               <p className="muted">Setup finished successfully.</p>
-              <Toggle checked={launchNow} onChange={setLaunchNow} label="Launch NuvoraOS now" />
-              <div className="spacer" />
-              <div className="actions">
+              <div className="group launch-group">
+                <div className="group-row">
+                  <span className="group-title">Launch NuvoraOS now</span>
+                  <Toggle checked={launchNow} onChange={setLaunchNow} label="" />
+                </div>
+              </div>
+              <div className="bottom-row push-bottom">
                 <SecondaryButton onClick={() => openInstallFolder(installDir)}>
                   Open folder
                 </SecondaryButton>
@@ -410,43 +443,47 @@ export default function App() {
           )}
 
           {screen === "uninstall-confirm" && (
-            <motion.div key="uninstall-confirm" className="screen welcome-screen" {...screenVariants}>
-              <Logo size={92} idle />
-              <h1>Uninstall NuvoraOS</h1>
-              <p className="muted">This will remove NuvoraOS and its shortcuts from this computer.</p>
-              <div className="spacer" />
-              <div className="actions">
+            <motion.div key="uninstall-confirm" className="screen centered" transition={transition} {...screenVariants}>
+              <Logo size={84} idle />
+              <h1>Uninstall NuvoraOS?</h1>
+              <p className="muted center-text">
+                This will remove NuvoraOS and its shortcuts from this computer.
+              </p>
+              <div className="bottom-row push-bottom">
                 <SecondaryButton onClick={() => closeWindow()}>Cancel</SecondaryButton>
-                <PrimaryButton onClick={() => handleConfirmUninstall()}>Uninstall</PrimaryButton>
+                <PrimaryButton className="destructive" onClick={() => handleConfirmUninstall()}>
+                  Uninstall
+                </PrimaryButton>
               </div>
             </motion.div>
           )}
 
           {screen === "uninstalling" && (
-            <motion.div key="uninstalling" className="screen centered-screen" {...screenVariants}>
-              <Logo size={64} />
-              <div className="spacer-sm" />
-              <ProgressBar percent={progress.percent} />
-              <p className="muted progress-message">{progress.message || "Uninstalling..."}</p>
+            <motion.div key="uninstalling" className="screen centered" transition={transition} {...screenVariants}>
+              <Logo size={96} idle />
+              <div className="progress-wrap">
+                <ProgressBar percent={progress.percent} />
+                <p className="muted progress-message">{progress.message || "Uninstalling…"}</p>
+              </div>
             </motion.div>
           )}
 
           {screen === "uninstall-done" && (
-            <motion.div key="uninstall-done" className="screen feedback-screen" {...screenVariants}>
+            <motion.div key="uninstall-done" className="screen centered feedback-screen" transition={transition} {...screenVariants}>
               <motion.div
-                className="success-icon"
+                className="done-badge"
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: "spring", stiffness: 260, damping: 16 }}
               >
-                <CheckCircle2 size={48} strokeWidth={1.5} />
+                <CheckCircle2 size={30} strokeWidth={2} />
               </motion.div>
               <h1>NuvoraOS has been uninstalled</h1>
 
               {!feedbackSent ? (
                 <>
                   <p className="muted feedback-prompt">
-                    <MessageSquareText size={14} strokeWidth={1.75} /> Mind telling us why? Totally optional.
+                    <MessageSquareText size={13} strokeWidth={1.75} /> Mind telling us why? Totally optional.
                   </p>
                   <div className="reason-chips">
                     {FEEDBACK_REASONS.map((r) => (
@@ -473,8 +510,7 @@ export default function App() {
                     Clicking "Send feedback" opens a pre-filled GitHub issue in your browser — you'll see
                     exactly what's submitted before it sends. Nothing is sent automatically.
                   </p>
-                  <div className="spacer" />
-                  <div className="actions">
+                  <div className="bottom-row push-bottom">
                     <SecondaryButton onClick={() => closeWindow()}>Skip</SecondaryButton>
                     <PrimaryButton disabled={!feedbackReason || feedbackComment.trim().length < MIN_FEEDBACK_CHARS} onClick={handleSendFeedback}>
                       Send feedback
@@ -483,9 +519,8 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <p className="muted">Thanks — your browser should have opened to finish sending it.</p>
-                  <div className="spacer" />
-                  <div className="actions">
+                  <p className="muted center-text">Thanks — your browser should have opened to finish sending it.</p>
+                  <div className="bottom-row push-bottom">
                     <PrimaryButton onClick={() => closeWindow()}>Close</PrimaryButton>
                   </div>
                 </>
@@ -494,12 +529,11 @@ export default function App() {
           )}
 
           {screen === "error" && (
-            <motion.div key="error" className="screen welcome-screen" {...screenVariants}>
-              <div className="error-icon"><AlertTriangle size={56} strokeWidth={1.5} /></div>
+            <motion.div key="error" className="screen centered" transition={transition} {...screenVariants}>
+              <div className="error-badge"><AlertTriangle size={30} strokeWidth={2} /></div>
               <h1>Something went wrong</h1>
-              <p className="muted">{errorMsg}</p>
-              <div className="spacer" />
-              <div className="actions">
+              <p className="muted center-text">{errorMsg}</p>
+              <div className="bottom-row push-bottom">
                 <PrimaryButton onClick={() => closeWindow()}>Close</PrimaryButton>
               </div>
             </motion.div>
