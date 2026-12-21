@@ -341,6 +341,14 @@ export function productForSlug(slug: string): StoreProduct | undefined {
   return theme;
 }
 
+/**
+ * The product a stored licence unlocks. New records carry the server's product
+ * slug; legacy records only have a Polar benefit id.
+ */
+export function productForLicense(license: { productSlug?: string; benefitId: string }): StoreProduct | undefined {
+  return productForSlug(license.productSlug ?? "") ?? productForBenefit(license.benefitId);
+}
+
 export function productForId(id: string): StoreProduct | undefined {
   if (!id) return undefined;
   if (id === LIFETIME_PRODUCT.id) return LIFETIME_PRODUCT;

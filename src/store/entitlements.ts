@@ -6,7 +6,7 @@ import {
   PREMIUM_THEMES,
   getPackServerUrl,
   isPremiumTheme,
-  productForBenefit,
+  productForLicense,
   productForSlug,
   type StoreProduct,
 } from "./catalog";
@@ -103,8 +103,7 @@ function compute(list: StoredLicense[]): Entitlements {
   let checkedAt = 0;
   for (const license of list) {
     if (!license.activationId || !isGranted(license.status) || isExpired(license)) continue;
-    const product =
-      productForSlug(license.productSlug ?? "") ?? productForBenefit(license.benefitId);
+    const product = productForLicense(license);
     if (!product) continue;
     if (product.allAccess) {
       allAccess = true;
@@ -298,7 +297,7 @@ export async function ensurePacksSynced(options: PackSyncOptions = {}): Promise<
   }
   const jobs: Promise<boolean>[] = [];
   for (const license of eligible) {
-    const product = productForBenefit(license.benefitId);
+    const product = productForLicense(license);
     if (!product) continue;
     let ids = packIdsForProduct(product);
     if (options.ids) ids = ids.filter((id) => options.ids!.includes(id));
@@ -315,7 +314,7 @@ export async function ensurePacksSynced(options: PackSyncOptions = {}): Promise<
   // boolean result alone is not enough: check whether any entitled pack is
   // still missing and keep retrying until the set is complete.
   const stillMissing = eligible.some((license) => {
-    const product = productForBenefit(license.benefitId);
+    const product = productForLicense(license);
     return !!product && packIdsForProduct(product).some((id) => !hasLoadedPack(id));
   });
   const ok = results.every(Boolean) && !stillMissing;

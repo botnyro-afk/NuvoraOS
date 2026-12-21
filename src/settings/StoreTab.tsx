@@ -18,7 +18,7 @@ import {
 } from "../season";
 import {
   isPremiumTheme,
-  productForBenefit,
+  productForLicense,
   type StoreProduct,
 } from "../store/catalog";
 import { useStorePrices } from "../store/prices";
@@ -487,7 +487,7 @@ export function StoreTab() {
           </div>
           <div className="store-license-list">
             {licenses.map((license) => {
-              const product = productForBenefit(license.benefitId);
+              const product = productForLicense(license);
               return (
                 <div className="store-license-row" key={license.key}>
                   <span className="store-license-icon">
