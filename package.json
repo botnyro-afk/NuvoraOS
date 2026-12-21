@@ -2,7 +2,7 @@
   "name": "nuvoraos",
   "private": true,
   "license": "GPL-3.0-only",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
