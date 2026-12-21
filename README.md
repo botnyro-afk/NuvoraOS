@@ -28,6 +28,18 @@
 - **Çoklu monitör:** tümü, biri veya belirli bir monitör.
 - **Hafif:** ses yakalama, imleç takibi ve küçük resimler boştayken kendini duraklatır.
 
+## Ekran görüntüleri
+
+<div align="center">
+
+<img src="docs/screenshots/season-snow-frost.webp" height="104" alt="NuvoraOS - Kar ve Buz teması" />
+<img src="docs/screenshots/season-blossom.webp" height="104" alt="NuvoraOS - Çiçek Açımı teması" />
+<img src="docs/screenshots/season-wave.webp" height="104" alt="NuvoraOS - Büyük Dalga teması" />
+<img src="docs/screenshots/season-tentacle.webp" height="104" alt="NuvoraOS - Ahtapot teması" />
+<img src="docs/screenshots/season-eclipse.webp" height="104" alt="NuvoraOS - Kara Güneş teması" />
+
+</div>
+
 ## Kurulum
 
 Windows için `.exe` kurulum dosyasını indirip çalıştırman yeterli.
