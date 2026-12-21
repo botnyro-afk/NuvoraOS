@@ -1,23 +1,10 @@
 import type { SeasonEffect } from "../season";
 
-/**
- * The Polar organisation that owns the store. Public on purpose: the desktop
- * app validates licence keys against Polar's customer-portal endpoint, which
- * takes the key plus this id and needs no secret.
- */
-export const POLAR_ORG_ID = "83a9dc1f-acea-444f-b417-ca61aef90c25";
-
-/**
- * Where a buyer can see their keys and free an activation slot. Polar lets the
- * customer deactivate an old machine here (the licence benefit has "Enable user
- * to deactivate instances via Polar" on), which is the only way out of the
- * one-device limit after a reinstall or a format.
- */
-export const CUSTOMER_PORTAL_URL = "https://polar.sh/nuvoraos-themes/portal";
+/** Where a buyer can see their keys and free an activation slot. */
 
 /**
  * Optional Cloudflare Worker base URL for downloading `.nuvoraospack` bundles
- * after license activation. Leave empty or override via localStorage
+ * and talking to the licence server. Leave empty or override via localStorage
  * (`nuvoraos-pack-server-url`) before publishing your Worker endpoint.
  */
 export const DEFAULT_PACK_SERVER_URL = "https://nuvoraos-packs-worker.furknn-jpg.workers.dev";
@@ -338,6 +325,20 @@ export function productForBenefit(benefitId: string): StoreProduct | undefined {
   if (LIFETIME_PRODUCT.benefitId === benefitId) return LIFETIME_PRODUCT;
   if (PETS_PRODUCT.benefitId === benefitId) return PETS_PRODUCT;
   return STORE_PRODUCTS.find((product) => product.benefitId === benefitId);
+}
+
+/**
+ * Maps the product slug our licence server stores ("lifetime", "pets" or a
+ * theme id) to the store product it unlocks. This is the only source of truth
+ * for entitlements now; the Polar benefit ids are kept for legacy records.
+ */
+export function productForSlug(slug: string): StoreProduct | undefined {
+  const value = slug.trim().toLowerCase();
+  if (!value) return undefined;
+  if (value === "lifetime" || value === "all") return LIFETIME_PRODUCT;
+  if (value === "pets") return PETS_PRODUCT;
+  const theme = STORE_PRODUCTS.find((product) => product.themes.includes(value as SeasonEffect));
+  return theme;
 }
 
 export function productForId(id: string): StoreProduct | undefined {

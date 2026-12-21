@@ -1,32 +1,41 @@
 /**
- * NuvoraOS pack gate
+ * NuvoraOS pack gate + licence server
  *
  * The one thing the source code cannot protect: the pack files themselves.
  * Theme and pet packs are a separate work from the GPLv3 app, so they are
  * never committed here. This Worker is the only way to get one, and it hands
- * the file over only when Polar says the caller's licence key is real.
+ * the file over only when the licence database says the caller's key is real.
  *
  * Routes
  *   GET    /health                        liveness, for uptime checks
  *   POST   /v1/download   { key, pack }   the pack bytes, licence checked
  *   HEAD   /v1/download?pack=&key=        availability and size only
+ *   POST   /v1/license/activate           activate a key on this device
+ *   POST   /v1/license/validate           re-check a stored activation
+ *   POST   /v1/license/deactivate         free the device slot
  *   GET    /v1/admin/packs                list stored packs      (admin)
- *   POST   /v1/admin/upload?pack=&benefit=&name=&version=
+ *   POST   /v1/admin/upload?pack=&product=&name=&version=
  *                                         store a pack file      (admin)
  *   DELETE /v1/admin/upload?pack=         remove a pack          (admin)
+ *   GET    /v1/admin/licenses            list licences          (admin)
+ *   POST   /v1/admin/licenses            create licence keys    (admin)
+ *   POST   /v1/admin/licenses/revoke      disable a key         (admin)
+ *   POST   /v1/admin/licenses/unrevoke    re-enable a key       (admin)
+ *   POST   /v1/admin/licenses/reset      drop device activations (admin)
  *
  * Nothing is served by URL alone. There is no public path a crawler could
  * find, and no signed link that outlives the request.
  *
  * Bindings
  *   PACKS        KV namespace holding `meta/<pack>` and `packs/<pack>`
- *   POLAR_ORG_ID the Polar organisation the keys belong to
+ *   DB           D1 database with the licences and activations
  *   ADMIN_TOKEN  bearer token for the admin routes
  */
 
+import { licenseRoute, verifyPackAccess } from "./license";
+
 const MAX_BYTES = 20 * 1024 * 1024;
 const PACK_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const POLAR_VALIDATE = "https://api.polar.sh/v1/customer-portal/license-keys/validate";
 
 const JSON_HEADERS: Record<string, string> = {
   "content-type": "application/json; charset=utf-8",
@@ -53,19 +62,9 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function hashed(value: string): string {
-  // FNV-1a is enough: this only keys an in-memory cache, nothing is stored.
-  let hash = 0xcbf29ce484222325n;
-  for (const byte of new TextEncoder().encode(value)) {
-    hash ^= BigInt(byte);
-    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
-  }
-  return hash.toString(16);
-}
-
 /**
  * A small per-isolate limiter. It is not a global rate limit (Workers run in
- * many isolates), but it stops one client from hammering Polar through us.
+ * many isolates), but it stops one client from hammering the API.
  */
 const recent = new Map<string, number[]>();
 
@@ -82,91 +81,8 @@ function allowed(clientIp: string, limit = 30, windowMs = 60_000): boolean {
   return true;
 }
 
-interface Claim {
-  benefit: string;
-  status: string;
-  checkedAt: number;
-}
-
-/** Polar is asked at most once per minute per key per isolate. */
-const claims = new Map<string, Claim>();
-const CLAIM_TTL = 60_000;
-
-interface LicenseKey {
-  benefit_id?: string;
-  status?: string;
-  expires_at?: string | null;
-}
-
-interface ValidateReply {
-  license_key?: LicenseKey;
-  benefit_id?: string;
-  status?: string;
-  expires_at?: string | null;
-}
-
-function unwrap(reply: ValidateReply): LicenseKey {
-  return reply.license_key ?? (reply as LicenseKey);
-}
-
-type Verdict =
-  | { kind: "ok"; benefit: string }
-  | { kind: "denied"; code: string }
-  | { kind: "upstream" };
-
-async function verifyKey(
-  key: string,
-  organizationId: string,
-  conditions: unknown,
-): Promise<Verdict> {
-  const cacheKey = `${organizationId}:${hashed(key)}`;
-  const cached = claims.get(cacheKey);
-  if (cached && Date.now() - cached.checkedAt < CLAIM_TTL) {
-    if (cached.status !== "granted") return { kind: "denied", code: "not_active" };
-    return { kind: "ok", benefit: cached.benefit };
-  }
-
-  const body: Record<string, unknown> = { key, organization_id: organizationId };
-  if (conditions && typeof conditions === "object") body.conditions = conditions;
-
-  let response: Response;
-  try {
-    response = await fetch(POLAR_VALIDATE, {
-      method: "POST",
-      // Pin the API version: Polar switches the default to 2027-01 on
-      // 2027-01-11 and retires 2026-04, so an unpinned call would silently
-      // change behaviour. 2026-10 is the version this body shape was tested on.
-      headers: { accept: "application/json", "content-type": "application/json", "polar-version": "2026-10" },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    return { kind: "upstream" };
-  }
-
-  if (response.status === 404) return { kind: "denied", code: "invalid_key" };
-  if (response.status === 403 || response.status === 422) {
-    return { kind: "denied", code: "not_active" };
-  }
-  if (!response.ok) return { kind: "upstream" };
-
-  let reply: ValidateReply;
-  try {
-    reply = (await response.json()) as ValidateReply;
-  } catch {
-    return { kind: "upstream" };
-  }
-
-  const license = unwrap(reply);
-  const benefit = String(license.benefit_id ?? "");
-  const status = String(license.status ?? "");
-  claims.set(cacheKey, { benefit, status, checkedAt: Date.now() });
-  if (claims.size > 2048) claims.clear();
-  if (status !== "granted") return { kind: "denied", code: "not_active" };
-  return { kind: "ok", benefit };
-}
-
 interface PackMeta {
-  benefit: string;
+  product: string;
   name: string;
   version: string;
   sha256: string;
@@ -192,7 +108,10 @@ async function readMeta(env: any, pack: string): Promise<PackMeta | null> {
   const raw = await env.PACKS.get(`meta/${pack}`);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as PackMeta;
+    const parsed = JSON.parse(raw);
+    // `benefit` is the pre-licence-server field name; keep reading it so
+    // existing KV entries keep working after the switch.
+    return { ...parsed, product: String(parsed.product ?? parsed.benefit ?? "") } as PackMeta;
   } catch {
     return null;
   }
@@ -202,7 +121,7 @@ async function download(request: Request, env: any): Promise<Response> {
   const url = new URL(request.url);
   let pack = (url.searchParams.get("pack") ?? "").trim();
   let key = (url.searchParams.get("key") ?? "").trim();
-  let conditions: unknown = null;
+  let activationId = (url.searchParams.get("activation_id") ?? "").trim();
 
   if (request.method === "POST") {
     let body: any = {};
@@ -213,7 +132,7 @@ async function download(request: Request, env: any): Promise<Response> {
     }
     pack = String(body.pack ?? pack).trim();
     key = String(body.key ?? key).trim();
-    conditions = body.conditions ?? null;
+    activationId = String(body.activation_id ?? activationId).trim();
   }
 
   if (!PACK_ID.test(pack)) return fail("bad_pack", 400, "Unknown pack id.");
@@ -225,19 +144,15 @@ async function download(request: Request, env: any): Promise<Response> {
   const meta = await readMeta(env, pack);
   if (!meta) return fail("pack_not_found", 404, "That pack does not exist.");
 
-  const verdict = await verifyKey(key, env.POLAR_ORG_ID ?? "", conditions);
-  if (verdict.kind === "upstream") {
-    return fail("upstream", 503, "The licence check is unavailable. Try again shortly.");
-  }
-  if (verdict.kind === "denied") {
+  const verdict = await verifyPackAccess(env, key, meta.product, activationId);
+  if (verdict.ok === false) {
     const message =
       verdict.code === "invalid_key"
         ? "That licence key is not valid."
-        : "That licence key is not active. It may be expired, refunded or out of activations.";
+        : verdict.code === "wrong_product"
+          ? "This key does not cover that pack."
+          : "That licence key is not active. It may be expired, refunded or out of activations.";
     return fail(verdict.code, 403, message);
-  }
-  if (!verdict.benefit || verdict.benefit !== meta.benefit) {
-    return fail("wrong_product", 403, "This key does not cover that pack.");
   }
 
   const head = {
@@ -271,19 +186,19 @@ async function download(request: Request, env: any): Promise<Response> {
 async function adminUpload(request: Request, env: any): Promise<Response> {
   const url = new URL(request.url);
   const pack = (url.searchParams.get("pack") ?? "").trim();
-  const benefit = (url.searchParams.get("benefit") ?? "").trim();
+  const product = (url.searchParams.get("product") ?? url.searchParams.get("benefit") ?? "").trim();
   const name = (url.searchParams.get("name") ?? pack).trim();
   const version = (url.searchParams.get("version") ?? "1").trim();
 
   if (!PACK_ID.test(pack)) return fail("bad_pack", 400, "Pack ids are lowercase letters, digits and dashes.");
-  if (!benefit) return fail("bad_benefit", 400, "The Polar benefit id is required.");
+  if (!product) return fail("bad_product", 400, "The product slug is required (lifetime, pets or a theme id).");
 
   const bytes = await request.arrayBuffer();
   if (bytes.byteLength === 0) return fail("empty", 400, "The request body is the pack file.");
   if (bytes.byteLength > MAX_BYTES) return fail("too_large", 413, "Packs are limited to 20 MB.");
 
   const meta: PackMeta = {
-    benefit,
+    product,
     name,
     version,
     sha256: await sha256Hex(bytes),
@@ -326,11 +241,14 @@ export default {
 
     if (path === "/") {
       return json({
-        service: "nuvoraos-pack-gate",
-        purpose: "Delivers NuvoraOS theme packs to licence holders.",
-        routes: ["/health", "/v1/download"],
+        service: "nuvoraos-server",
+        purpose: "Delivers NuvoraOS theme packs and manages licences.",
+        routes: ["/health", "/v1/download", "/v1/license/activate", "/v1/license/validate", "/v1/license/deactivate"],
       });
     }
+
+    const licence = await licenseRoute(request, env);
+    if (licence) return licence;
 
     if (path === "/v1/download") {
       if (request.method === "POST" || request.method === "HEAD") {

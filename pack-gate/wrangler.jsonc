@@ -1,13 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "nuvoraos-pack-gate",
+  "name": "nuvoraos-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
   "kv_namespaces": [
     {
       "binding": "PACKS",
-      "id": "63184318f74f401b95f0e6504851a439"
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nuvoraos-licenses",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
     }
   ]
 }

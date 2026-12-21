@@ -26,21 +26,7 @@
 
 ## Kurulum
 
-**Windows:** [son sürümden](https://github.com/botnyro-afk/NuvoraOS/releases/latest) kurucuyu indir.
-
-**Ubuntu / Linux:**
-
-```sh
-sudo apt install ./NuvoraOS_<sürüm>_amd64.deb
-```
-
-veya AppImage:
-
-```sh
-chmod +x NuvoraOS*.AppImage && ./NuvoraOS*.AppImage
-```
-
-Ayrıntılar: [docs/linux.md](docs/linux.md)
+Windows için `.exe` kurulum dosyasını indirip çalıştırman yeterli.
 
 ## Geliştirme
 

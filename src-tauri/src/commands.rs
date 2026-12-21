@@ -7089,7 +7089,7 @@ fn device_host() -> String {
         .unwrap_or_else(|_| "NuvoraOS".to_string())
 }
 
-/// Label for the activation list in the Polar dashboard. It identifies the
+/// Label for the activation list in the licence server. It identifies the
 /// machine without sending its name: the hostname is hashed, and the first eight
 /// hex characters are enough to tell two of your machines apart.
 fn device_label() -> String {
@@ -7097,9 +7097,10 @@ fn device_label() -> String {
     format!("Desktop-{} · {}", &host[..8], std::env::consts::OS)
 }
 
-/// Stable, non-reversible hash of this machine and user. Polar stores it as an
-/// activation condition and checks it on every later validation, so a licence
-/// record copied to another machine (or to another user profile) is rejected.
+/// Stable, non-reversible hash of this machine and user. The licence server
+/// stores it per activation and checks it on every later validation, so a
+/// licence record copied to another machine (or to another user profile) is
+/// rejected.
 pub(crate) fn device_conditions() -> serde_json::Value {
     let user = std::env::var("USERNAME")
         .or_else(|_| std::env::var("USER"))
@@ -7216,31 +7217,46 @@ pub fn licenses_save(app: AppHandle, data: String) -> Result<(), String> {
     Ok(())
 }
 
-static POLAR_HTTP_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+static LICENSE_HTTP_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
 
-async fn polar_post(
+fn license_client() -> Result<&'static reqwest::Client, String> {
+    if let Some(client) = LICENSE_HTTP_CLIENT.get() {
+        return Ok(client);
+    }
+    let built = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|_| "network".to_string())?;
+    let _ = LICENSE_HTTP_CLIENT.set(built);
+    LICENSE_HTTP_CLIENT.get().ok_or_else(|| "network".to_string())
+}
+
+/// The machine hash the licence server stores per activation. It is the same
+/// non-reversible value Polar used to receive as an activation condition.
+fn device_id() -> String {
+    device_conditions()
+        .get("device")
+        .and_then(|value| value.as_str())
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Talks to our own licence server (the Cloudflare Worker in pack-gate).
+/// HTTP statuses are mapped onto the error codes the frontend already knows:
+/// `not_found`, `usage_limit`, `activation_invalid` and `network`.
+async fn license_post(
+    server_url: &str,
     endpoint: &str,
     body: serde_json::Value,
-    activating: bool,
 ) -> Result<serde_json::Value, String> {
-    let client = if let Some(c) = POLAR_HTTP_CLIENT.get() {
-        c
-    } else {
-        let built = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(20))
-            .build()
-            .map_err(|_| "network".to_string())?;
-        let _ = POLAR_HTTP_CLIENT.set(built);
-        POLAR_HTTP_CLIENT.get().ok_or_else(|| "network".to_string())?
-    };
-    let url = format!("https://api.polar.sh/v1/customer-portal/license-keys/{endpoint}");
+    let base = server_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("network".to_string());
+    }
+    let client = license_client()?;
     let response = client
-        .post(url)
+        .post(format!("{base}/v1/license/{endpoint}"))
         .header("Accept", "application/json")
-        // Polar makes a new API version the default on 2027-01-11 and retires
-        // 2026-04. An unpinned client silently moves to 2027-01 and can break;
-        // pinning keeps license activate/validate on the documented behaviour.
-        .header("Polar-Version", "2026-10")
         .json(&body)
         .send()
         .await
@@ -7250,126 +7266,84 @@ async fn polar_post(
     if status.is_success() {
         return serde_json::from_str::<serde_json::Value>(&text).map_err(|_| "network".to_string());
     }
+    let code = serde_json::from_str::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(|error| error.as_str())
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
     if status == reqwest::StatusCode::NOT_FOUND {
         return Err("not_found".to_string());
     }
     if status == reqwest::StatusCode::UNAUTHORIZED {
-        // Polar uses 401 for a key it will not accept at all. Same meaning as
-        // 404 here, and without this branch it fell through to an error code the
-        // frontend has never heard of (polar_error_401).
-        return Err("not_found".to_string());
+        return Err("activation_invalid".to_string());
     }
-    let detail = serde_json::from_str::<serde_json::Value>(&text)
-        .ok()
-        .and_then(|value| {
-            value
-                .get("detail")
-                .and_then(|detail| detail.as_str().map(str::to_string))
-        })
-        .unwrap_or_default()
-        .to_lowercase();
     if status == reqwest::StatusCode::FORBIDDEN {
-        // Polar answers 403 when the benefit has no activation limit, when the
-        // key is expired or no longer active, and when the activation slots
-        // are used up — the last one deserves its own message.
-        if detail.contains("support activation") {
-            return Err("activation_not_supported".to_string());
-        }
-        if detail.contains("limit") {
+        if code == "usage_limit" {
             return Err("usage_limit".to_string());
         }
         return Err("not_found".to_string());
     }
     if status == reqwest::StatusCode::BAD_REQUEST
         || status == reqwest::StatusCode::UNPROCESSABLE_ENTITY
-        || status == reqwest::StatusCode::CONFLICT
     {
-        // Polar answers 422 when a key is out of activations and 400/401 for a
-        // request it will not accept. Only activation can run out of slots.
-        if detail.contains("activation") || activating {
-            return Err("usage_limit".to_string());
-        }
         return Err("activation_invalid".to_string());
     }
     if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
         return Err("network".to_string());
     }
-    Err(format!("polar_error_{}", status.as_u16()))
+    Err(format!("license_error_{}", status.as_u16()))
 }
 
-/// Activates a Polar licence key on this device and returns the activation,
-/// which carries the id every later validation has to send.
+/// Activates a licence key on this device and returns the activation id every
+/// later validation has to send.
 #[tauri::command]
-pub async fn polar_activate_license(
+pub async fn license_activate(
+    server_url: String,
     key: String,
-    organization_id: String,
 ) -> Result<serde_json::Value, String> {
     let body = serde_json::json!({
         "key": key.trim(),
-        "organization_id": organization_id,
+        "deviceId": device_id(),
         "label": device_label(),
-        "conditions": device_conditions(),
     });
-    match polar_post("activate", body, true).await {
-        Ok(value) => Ok(value),
-        // The benefit has no activation limit configured in Polar. Fall back to
-        // a plain validation and hand back a stable marker instead of an
-        // activation id, so the record still only exists after Polar said yes.
-        Err(error) if error == "activation_not_supported" => {
-            let validate = serde_json::json!({
-                "key": key.trim(),
-                "organization_id": organization_id,
-                "conditions": device_conditions(),
-            });
-            let mut value = polar_post("validate", validate, false).await?;
-            value["id"] = serde_json::Value::String(format!(
-                "validate-{}",
-                fnv1a_hex(key.trim())
-            ));
-            Ok(value)
-        }
-        Err(error) => Err(error),
-    }
+    license_post(&server_url, "activate", body).await
 }
 
-/// Validates a Polar licence key from the desktop app. Polar's customer-portal
-/// endpoint is public by design, so no API token has to ship with NuvoraOS.
+/// Re-checks a stored activation. The server is the only judge: a revoked key
+/// or a deleted activation comes back as an error and the record is dropped.
 #[tauri::command]
-pub async fn polar_validate_license(
+pub async fn license_validate(
+    server_url: String,
     key: String,
-    organization_id: String,
     activation_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    let mut body = serde_json::json!({
+    let body = serde_json::json!({
         "key": key.trim(),
-        "organization_id": organization_id,
-        "conditions": device_conditions(),
+        "activationId": activation_id.unwrap_or_default(),
+        "deviceId": device_id(),
     });
-    if let Some(activation) = activation_id.filter(|value| !value.trim().is_empty()) {
-        // A "validate-" marker comes from a benefit without activation limits;
-        // sending it as an activation id would be rejected by Polar.
-        if !activation.starts_with("validate-") {
-            body["activation_id"] = serde_json::Value::String(activation);
-        }
-    }
-    polar_post("validate", body, false).await
+    license_post(&server_url, "validate", body).await
 }
 
-/// Frees the activation slot when the user removes a key, so they can move to
-/// another machine without waiting for Polar's dashboard.
+/// Frees the device slot when the user removes a key, so the licence can move
+/// to another machine or survive a format.
 #[tauri::command]
-pub async fn polar_deactivate_license(
+pub async fn license_deactivate(
+    server_url: String,
     key: String,
-    organization_id: String,
     activation_id: String,
 ) -> Result<bool, String> {
     let body = serde_json::json!({
         "key": key.trim(),
-        "organization_id": organization_id,
-        "activation_id": activation_id,
+        "activationId": activation_id,
+        "deviceId": device_id(),
     });
-    match polar_post("deactivate", body, false).await {
-        Ok(_) => Ok(true),
+    match license_post(&server_url, "deactivate", body).await {
+        Ok(value) => Ok(value.get("ok").and_then(|ok| ok.as_bool()).unwrap_or(true)),
         // A slot that is already gone is not an error the user has to see.
         Err(error) if error == "not_found" => Ok(false),
         Err(error) => Err(error),
@@ -7394,21 +7368,6 @@ mod license_tests {
         let blob = serde_json::json!({ "savedAt": 42u64, "data": "[]" }).to_string();
         assert_eq!(super::license_stamp(&blob), 42);
         assert_eq!(super::license_body(&blob), "[]");
-    }
-
-    /// Polar answers 404 for a key it does not know. This pins the mapping the
-    /// frontend relies on, so a made-up key can never look like a real one.
-    #[test]
-    fn unknown_key_is_not_found() {
-        let body = serde_json::json!({
-            "key": "NUVORAOS-TEST-ALL-ACCESS",
-            "organization_id": "83a9dc1f-acea-444f-b417-ca61aef90c25",
-            "label": "probe",
-            "conditions": { "device": "probe" },
-        });
-        let error = tauri::async_runtime::block_on(super::polar_post("activate", body, true))
-            .expect_err("a made-up key must not activate");
-        assert_eq!(error, "not_found");
     }
 
     /// The condition hash is stable for the same machine and differs when any
