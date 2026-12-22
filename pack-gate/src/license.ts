@@ -92,6 +92,8 @@ interface LicenseRow {
   note: string | null;
   created_at: number;
   expires_at: number | null;
+  discord_id: string | null;
+  discord_name: string | null;
 }
 
 interface ActivationRow {
@@ -131,10 +133,16 @@ async function activate(request: Request, env: any): Promise<Response> {
   const key = normalizeKey(body?.key);
   const deviceId = String(body?.deviceId ?? "").trim();
   const label = String(body?.label ?? "").trim().slice(0, 120);
+  const discordId = String(body?.discordId ?? "").trim();
   if (!key || !deviceId) return fail("bad_request", 400, "key and deviceId are required.");
 
   const license = await findLicense(env, key);
   if (!usable(license)) return fail("not_found", 404, "That licence key is not valid.");
+
+  // A licence assigned to a Discord account only works for that account.
+  if (license.discord_id && license.discord_id !== discordId) {
+    return fail("discord_mismatch", 403, "This licence belongs to another Discord account.");
+  }
 
   const known = await env.DB.prepare(
     "SELECT * FROM activations WHERE license_id = ?1 AND device_id = ?2"
@@ -260,6 +268,7 @@ async function adminRoutes(request: Request, env: any, path: string, url: URL): 
   if (path === "/v1/admin/licenses" && request.method === "GET") {
     const rows = await env.DB.prepare(
       `SELECT l.id, l.key_prefix, l.product, l.max_devices, l.revoked, l.note, l.created_at, l.expires_at,
+              l.discord_id, l.discord_name,
               (SELECT COUNT(*) FROM activations a WHERE a.license_id = l.id) AS activations
        FROM licenses l ORDER BY l.created_at DESC LIMIT 200`
     ).all();
@@ -273,22 +282,36 @@ async function adminRoutes(request: Request, env: any, path: string, url: URL): 
     const maxDevices = Math.max(1, Math.min(Number(body.maxDevices ?? 1) || 1, 10));
     const note = body.note ? String(body.note).slice(0, 200) : null;
     const expiresAt = body.expiresAt ? Number(body.expiresAt) : null;
+    const discordId = body.discordId ? String(body.discordId).trim().slice(0, 40) : null;
+    const discordName = body.discordName ? String(body.discordName).trim().slice(0, 80) : null;
     if (!product) return fail("bad_request", 400, "product is required (lifetime, pets or a theme id).");
 
-    const created: { key: string; id: string; product: string }[] = [];
+    const created: { key: string; id: string; product: string; discordId: string | null }[] = [];
     for (let i = 0; i < count; i += 1) {
       const key = randomKey();
       const id = crypto.randomUUID();
       const now = Date.now();
       await env.DB.prepare(
-        `INSERT INTO licenses (id, key_hash, key_prefix, product, max_devices, note, created_at, expires_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+        `INSERT INTO licenses (id, key_hash, key_prefix, product, max_devices, note, created_at, expires_at, discord_id, discord_name)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`
       )
-        .bind(id, await sha256Hex(key), key.slice(0, 12), product, maxDevices, note, now, expiresAt)
+        .bind(id, await sha256Hex(key), key.slice(0, 12), product, maxDevices, note, now, expiresAt, discordId, discordName)
         .run();
-      created.push({ key, id, product });
+      created.push({ key, id, product, discordId });
     }
     return json({ created }, 201);
+  }
+
+  if (path === "/v1/admin/licenses/assign" && request.method === "POST") {
+    const body = (await readJson(request)) ?? {};
+    const license = await licenseFromRequest(env, body, url);
+    if (!license) return fail("not_found", 404, "No such licence.");
+    const discordId = body.discordId ? String(body.discordId).trim().slice(0, 40) : null;
+    const discordName = body.discordName ? String(body.discordName).trim().slice(0, 80) : null;
+    await env.DB.prepare("UPDATE licenses SET discord_id = ?1, discord_name = ?2 WHERE id = ?3")
+      .bind(discordId, discordName, license.id)
+      .run();
+    return json({ ok: true, discordId, discordName });
   }
 
   if (path === "/v1/admin/licenses/revoke" || path === "/v1/admin/licenses/unrevoke") {

@@ -2,7 +2,7 @@ import { StrictMode, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, emit } from "@tauri-apps/api/event";
-import { Settings, Palette, ShoppingBag, PanelTop, Monitor, Layers, Info, Bell } from "lucide-react";
+import { Settings, Palette, ShoppingBag, PanelTop, Monitor, Layers, Info, Bell, UserRound, Plug } from "lucide-react";
 import { WindowControls } from "./components/WindowControls";
 import {
   useSettings,
@@ -10,6 +10,8 @@ import {
   AppearanceTab,
   StoreTab,
   NotificationsTab,
+  AccountTab,
+  IntegrationsTab,
   NotchTab,
   CalendarSyncPage,
   DockTab,
@@ -29,6 +31,8 @@ const TABS: { id: SettingsTab; labelKey: string; group: TabGroupId; icon: typeof
   { id: "general", labelKey: "tabs.general", group: "core", icon: Settings },
   { id: "appearance", labelKey: "tabs.appearance", group: "core", icon: Palette },
   { id: "store", labelKey: "tabs.store", group: "core", icon: ShoppingBag },
+  { id: "account", labelKey: "tabs.account", group: "system", icon: UserRound, isNew: true },
+  { id: "integrations", labelKey: "tabs.integrations", group: "system", icon: Plug, isNew: true },
   { id: "notifications", labelKey: "tabs.notifications", group: "system", icon: Bell, isNew: true },
   { id: "notch", labelKey: "tabs.notch", group: "surfaces", icon: PanelTop },
   { id: "dock", labelKey: "tabs.dock", group: "surfaces", icon: Monitor },
@@ -45,6 +49,8 @@ const SEARCH_INDEX: { tab: SettingsTab; labelTr: string; labelEn: string; keywor
   { tab: "appearance", labelTr: "Mevsim Efekti (Kar / Sarmaşık / Yaprak / Çiçek)", labelEn: "Seasonal Effect (Snow / Ivy / Autumn / Blossom)", keywords: "season mevsim kar snow buz icicle yağmur rain sarmaşık ivy yaprak autumn sonbahar çiçek blossom" },
   { tab: "appearance", labelTr: "Vurgu Rengi ve Ölçek", labelEn: "Accent Colour & Scale", keywords: "accent vurgu color renk scale ölçek corners köşe saturation brightness" },
   { tab: "store", labelTr: "Mağaza ve Lisans", labelEn: "Store & Licence", keywords: "store shop buy purchase license licence key polar theme pet premium mağaza satın lisans anahtar tema" },
+  { tab: "account", labelTr: "Hesap ve Üyelik", labelEn: "Account & Membership", keywords: "account hesap discord giriş login üyelik pro lisans license avatar profil" },
+  { tab: "integrations", labelTr: "Entegrasyonlar ve Discord RPC", labelEn: "Integrations & Discord RPC", keywords: "integration entegrasyon discord rpc rich presence durum oyun game" },
   { tab: "notifications", labelTr: "Bildirimler", labelEn: "Notifications", keywords: "notification bildirim uygulama app izin permission pro discord" },
   { tab: "notch", labelTr: "Çentik Modu ve Medya", labelEn: "Notch Mode & Media", keywords: "notch çentik media müzik spotify battery pil notes notlar timer" },
   { tab: "notch", labelTr: "Takvim Senkronizasyonu", labelEn: "Calendar Sync", keywords: "calendar takvim event etkinlik google sync" },
@@ -513,6 +519,8 @@ function SettingsApp() {
               toggleBrightnessEdge={settings.toggleBrightnessEdge}
             />
           )}
+          {activeTab === "account" && <AccountTab />}
+          {activeTab === "integrations" && <IntegrationsTab />}
           {activeTab === "notifications" && (
             <NotificationsTab
               notchNotifications={settings.notchNotifications}

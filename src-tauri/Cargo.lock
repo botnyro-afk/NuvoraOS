@@ -2517,11 +2517,12 @@ dependencies = [
 
 [[package]]
 name = "nuvoraos"
-version = "1.0.7"
+version = "1.0.8"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "chrono-tz",
+ "getrandom 0.2.17",
  "gtk",
  "image",
  "keyring",
@@ -2532,6 +2533,7 @@ dependencies = [
  "rustfft",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS licenses (
   revoked INTEGER NOT NULL DEFAULT 0,
   note TEXT,
   created_at INTEGER NOT NULL,
-  expires_at INTEGER
+  expires_at INTEGER,
+  discord_id TEXT,
+  discord_name TEXT
 );
 
 CREATE TABLE IF NOT EXISTS activations (

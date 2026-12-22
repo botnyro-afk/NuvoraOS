@@ -4,6 +4,8 @@ export { GeneralTab } from "./GeneralTab";
 export { AppearanceTab } from "./AppearanceTab";
 export { StoreTab } from "./StoreTab";
 export { NotificationsTab } from "./NotificationsTab";
+export { AccountTab } from "./AccountTab";
+export { IntegrationsTab } from "./IntegrationsTab";
 export { NotchTab } from "./NotchTab";
 export { CalendarSyncPage } from "./CalendarSyncPage";
 export { DockTab } from "./DockTab";

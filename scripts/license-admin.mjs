@@ -10,8 +10,9 @@
  *   $env:NUVORAOS_ADMIN_TOKEN = "..."
  *
  * Usage:
- *   node scripts/license-admin.mjs create --product lifetime --count 3 [--max-devices 1] [--note "Shopier #123"]
+ *   node scripts/license-admin.mjs create --product lifetime --count 3 [--max-devices 1] [--note "Shopier #123"] [--discord-id 123456789012345678]
  *   node scripts/license-admin.mjs list
+ *   node scripts/license-admin.mjs assign --key NUVORAOS-XXXX-XXXX-XXXX --discord-id 123456789012345678
  *   node scripts/license-admin.mjs activations --key NUVORAOS-XXXX-XXXX-XXXX
  *   node scripts/license-admin.mjs reset --key NUVORAOS-XXXX-XXXX-XXXX
  *   node scripts/license-admin.mjs revoke --key NUVORAOS-XXXX-XXXX-XXXX
@@ -66,6 +67,7 @@ switch (command) {
         count: Number(option("count", "1")),
         maxDevices: Number(option("max-devices", "1")),
         note: option("note", ""),
+        discordId: option("discord-id", ""),
       },
     });
     for (const entry of data.created ?? []) console.log(`${entry.key}  (${entry.product})`);
@@ -91,6 +93,19 @@ switch (command) {
     }
     break;
   }
+  case "assign": {
+    const key = option("key");
+    if (!key) {
+      console.error("--key is required");
+      process.exit(1);
+    }
+    const data = await call("/v1/admin/licenses/assign", {
+      method: "POST",
+      body: { key, discordId: option("discord-id", "") },
+    });
+    console.log(JSON.stringify(data));
+    break;
+  }
   case "reset":
   case "revoke":
   case "unrevoke": {
@@ -104,6 +119,6 @@ switch (command) {
     break;
   }
   default:
-    console.error("Unknown command. Try: create, list, activations, reset, revoke, unrevoke.");
+    console.error("Unknown command. Try: create, list, assign, activations, reset, revoke, unrevoke.");
     process.exit(1);
 }

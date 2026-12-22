@@ -7298,6 +7298,9 @@ async fn license_post(
         if code == "usage_limit" {
             return Err("usage_limit".to_string());
         }
+        if code == "discord_mismatch" {
+            return Err("discord_mismatch".to_string());
+        }
         return Err("not_found".to_string());
     }
     if status == reqwest::StatusCode::BAD_REQUEST
@@ -7315,6 +7318,7 @@ async fn license_post(
 /// later validation has to send.
 #[tauri::command]
 pub async fn license_activate(
+    app: AppHandle,
     server_url: String,
     key: String,
 ) -> Result<serde_json::Value, String> {
@@ -7322,6 +7326,9 @@ pub async fn license_activate(
         "key": key.trim(),
         "deviceId": device_id(),
         "label": device_label(),
+        // Present when the user signed in with Discord; a licence assigned to
+        // an account only activates for that account.
+        "discordId": crate::discord_auth::current_discord_id(&app),
     });
     license_post(&server_url, "activate", body).await
 }

@@ -51,6 +51,7 @@ export default defineConfig(async () => ({
         dock: "dock.html",
         pet: "pet.html",
         widget: "widget.html",
+        login: "login.html",
       },
     },
   },

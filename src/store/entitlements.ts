@@ -578,6 +578,7 @@ export type LicenseErrorCode =
   | "network"
   | "not-found"
   | "usage-limit"
+  | "discord-mismatch"
   | "activation-invalid"
   | "activation-missing"
   | "unknown-product"
@@ -587,6 +588,7 @@ export function licenseErrorCode(error: unknown): LicenseErrorCode {
   const text = error instanceof Error ? error.message : String(error ?? "");
   if (text.includes("network")) return "network";
   if (text.includes("not_found")) return "not-found";
+  if (text.includes("discord_mismatch")) return "discord-mismatch";
   if (text.includes("activation_invalid")) return "activation-invalid";
   if (text.includes("activation-missing")) return "activation-missing";
   if (text.includes("usage_limit")) return "usage-limit";

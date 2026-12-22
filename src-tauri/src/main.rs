@@ -72,6 +72,8 @@ mod ai;
 mod lyrics;
 mod clipboard;
 mod notifications;
+mod discord_auth;
+mod discord_rpc;
 mod desktop_widgets;
 
 use tauri::Manager;
@@ -196,6 +198,10 @@ fn main() {
             open_notification_center,
             open_notification_settings,
             notifications::request_notification_access,
+            discord_auth::discord_login,
+            discord_auth::discord_profile,
+            discord_auth::discord_logout,
+            discord_rpc::discord_rpc_set_enabled,
             set_ignore_cursor_events,
             set_season_pointer_wanted,
             show_pet_follow,
@@ -383,6 +389,14 @@ fn main() {
         ])
         .setup(|app| {
             init_taskbar_marker(app.handle());
+            // The Discord account card is the first thing a new user sees; it
+            // stays closed once a session exists.
+            if !discord_auth::has_session(app.handle()) {
+                if let Some(login) = app.get_webview_window("login") {
+                    let _ = login.show();
+                    let _ = login.set_focus();
+                }
+            }
             // Crash-recovery: if a previous session was force-killed while the native
             // taskbar was hidden, restore it now. Runs before the frontend re-hides it
             // (init_dock fires after a delay), so the flag must be removed first.
@@ -400,6 +414,8 @@ fn main() {
                 crate::diagnostics::log(&format!("defaults: added {added:?}"));
             }
             crate::utils::init_settings_cache(app.handle());
+            // Rich Presence: shows NuvoraOS (and the signed-in user) on Discord.
+            discord_rpc::init(app.handle().clone());
             // Undo a notification mute left behind by a killed session.
             crate::fps_boost::init(app.handle());
             agent_api::start(app.handle().clone());

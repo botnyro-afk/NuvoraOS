@@ -130,6 +130,7 @@ const PAGE = `<!doctype html>
       <label>Adet <input id="count" type="number" min="1" max="100" value="1" /></label>
       <label>Cihaz limiti <input id="maxDevices" type="number" min="1" max="10" value="1" /></label>
       <label>Not <input id="note" placeholder="Shopier #123" /></label>
+      <label>Discord ID <input id="discordId" placeholder="123456789012345678" /></label>
       <button id="create">Oluştur</button>
     </div>
     <div class="keys" id="created"></div>
@@ -139,7 +140,7 @@ const PAGE = `<!doctype html>
   <div class="card">
     <h2>Lisanslar</h2>
     <table>
-      <thead><tr><th>Anahtar</th><th>Ürün</th><th>Durum</th><th>Cihaz</th><th>Not</th><th></th></tr></thead>
+      <thead><tr><th>Anahtar</th><th>Ürün</th><th>Durum</th><th>Cihaz</th><th>Not</th><th>Discord</th><th></th></tr></thead>
       <tbody id="licenses"></tbody>
     </table>
     <div class="muted" id="empty" style="display:none; padding: 10px 0;">Kayıt yok.</div>
@@ -181,7 +182,8 @@ const PAGE = `<!doctype html>
       "<td>" + license.product + "</td>" +
       "<td>" + state + "</td>" +
       "<td>" + license.activations + "/" + license.max_devices + "</td>" +
-      "<td class=\\"muted\\">" + (license.note || "") + "</td>";
+      "<td class=\\"muted\\">" + (license.note || "") + "</td>" +
+      "<td class=\\"muted\\">" + (license.discord_name || license.discord_id || "-") + "</td>";
     const td = document.createElement("td");
     const actions = document.createElement("div");
     actions.className = "actions";
@@ -189,6 +191,14 @@ const PAGE = `<!doctype html>
     devices.className = "ghost";
     devices.textContent = "Cihazlar";
     devices.onclick = () => loadActivations(license);
+    const assign = document.createElement("button");
+    assign.className = "ghost";
+    assign.textContent = "Discord";
+    assign.onclick = () => {
+      const id = window.prompt("Discord kullanıcı ID'si (boş = kaldır):", license.discord_id || "");
+      if (id === null) return;
+      act("assign", license.id, { discordId: id.trim() });
+    };
     const reset = document.createElement("button");
     reset.className = "ghost";
     reset.textContent = "Sıfırla";
@@ -197,7 +207,7 @@ const PAGE = `<!doctype html>
     revoke.className = license.revoked ? "ghost" : "danger";
     revoke.textContent = license.revoked ? "Geri aç" : "İptal";
     revoke.onclick = () => act(license.revoked ? "unrevoke" : "revoke", license.id);
-    actions.append(devices, reset, revoke);
+    actions.append(devices, assign, reset, revoke);
     td.append(actions);
     tr.append(td);
     return tr;
@@ -241,12 +251,12 @@ const PAGE = `<!doctype html>
     }
   }
 
-  async function act(kind, id) {
+  async function act(kind, id, extra) {
     try {
       const data = await api("/" + kind, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify(Object.assign({ id }, extra || {})),
       });
       say(kind + ": " + JSON.stringify(data), "ok");
       await load();
@@ -267,6 +277,7 @@ const PAGE = `<!doctype html>
           count: Number($("count").value) || 1,
           maxDevices: Number($("maxDevices").value) || 1,
           note: $("note").value,
+          discordId: $("discordId").value.trim(),
         }),
       });
       const box = $("created");
@@ -379,9 +390,11 @@ const server = http.createServer(async (request, response) => {
         const { status, data } = await adminCall("GET", `/activations?id=${encodeURIComponent(id)}`);
         return sendJson(response, status, data);
       }
-      if ((route === "/reset" || route === "/revoke" || route === "/unrevoke") && request.method === "POST") {
+      if ((route === "/reset" || route === "/revoke" || route === "/unrevoke" || route === "/assign") && request.method === "POST") {
         const body = await readBody(request);
-        const { status, data } = await adminCall("POST", route, { id: body.id });
+        const payload = { id: body.id };
+        if (typeof body.discordId === "string") payload.discordId = body.discordId;
+        const { status, data } = await adminCall("POST", route, payload);
         return sendJson(response, status, data);
       }
       sendJson(response, 404, { error: "no_route" });

@@ -5508,3 +5508,235 @@ input:checked + .slider:before {
   background: linear-gradient(135deg, #b39dff, #7c6cff 55%, #ff8fb3);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
+
+/* ------------------------------------------------------------- account tab */
+
+.account-settings-card {
+  margin: 12px 14px 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+
+.account-settings-banner {
+  position: relative;
+  height: 92px;
+  background:
+    radial-gradient(220px 130px at 30% 0%, rgba(124, 108, 255, 0.6), transparent 70%),
+    linear-gradient(135deg, #3c1d63, #b03a7a 55%, #ff8a5c);
+  background-size: cover;
+  background-position: center;
+}
+
+.account-banner-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 9, 15, 0) 30%, rgba(10, 9, 15, 0.6) 100%);
+}
+
+.account-settings-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+.account-avatar-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  /* Only the avatar overlaps the banner; the name and the sign-out button
+     stay on their own row below it. */
+  margin-top: -32px;
+}
+
+.account-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #14111d;
+  background: #1b1726;
+  display: block;
+}
+
+.account-avatar-fallback {
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #7c6cff, #ff3f9e);
+}
+
+.account-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #5865f2;
+  border: 2px solid #14111d;
+}
+
+.account-settings-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-settings-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-settings-copy span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.account-settings-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #fff;
+  cursor: pointer;
+  background: #5865f2;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.account-settings-btn:hover:not(:disabled) {
+  background: #4752c4;
+}
+
+.account-settings-btn.ghost {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.account-settings-btn.ghost:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.account-settings-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.account-settings-error {
+  padding: 0 16px 14px;
+  font-size: 11.5px;
+  color: #ff8a9b;
+}
+
+/* --------------------------------------------------------- integrations */
+
+.rpc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  background: #1e1f22;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.rpc-preview.is-off {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
+.rpc-preview-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.rpc-preview-app {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rpc-preview-playing {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.rpc-preview-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rpc-preview-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 22px;
+  color: #fff;
+  background: linear-gradient(135deg, #5865f2, #7c6cff);
+  flex-shrink: 0;
+}
+
+.rpc-preview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.rpc-preview-copy strong {
+  font-size: 12px;
+}
+
+.rpc-preview-copy span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.rpc-preview-copy small {
+  font-size: 10px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.rpc-preview-btn {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.rpc-preview-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}

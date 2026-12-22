@@ -239,7 +239,9 @@ export function StoreTab() {
           : code === "not-found"
             ? t("store.key.invalid")
             : code === "usage-limit"
-              ? t("store.key.limit")
+            ? t("store.key.limit")
+            : code === "discord-mismatch"
+              ? t("store.key.discordMismatch")
               : code === "unknown-product"
                 ? t("store.key.unknown")
                 : code === "empty"
