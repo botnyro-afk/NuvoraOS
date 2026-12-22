@@ -62,6 +62,8 @@
 
 Windows için `.exe` kurulum dosyasını indirip çalıştırman yeterli.
 
+> Windows, imzasız kurulum dosyalarında "bilinmeyen yayıncı" uyarısı gösterebilir: **Daha fazla bilgi → Yine de çalıştır** ile devam edebilirsin. NuvoraOS açık kaynaktır, telemetri göndermez ve her sürüm bu depodan GitHub Actions ile derlenir. İndirdiğin dosyayı doğrulamak istersen sürümle birlikte yayınlanan `SHA256SUMS` dosyasıyla karşılaştırabilirsin.
+
 ## Geliştirme
 
 ```sh

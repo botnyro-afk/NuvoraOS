@@ -134,11 +134,10 @@ jobs:
             COMPARE=$(printf "\n\n**Full Changelog**: https://github.com/%s/compare/%s...%s" "$GITHUB_REPOSITORY" "$PREV_TAG" "$TAG")
           fi
 
-          # The SignPath Foundation requires the download page to say that the
-          # project uses them for code signing, so this footer stays on every
-          # release. It says the setup is not live yet on purpose: until the first
-          # signed build ships, a plain "code-signed" claim would be false.
-          SIGNING=$(printf "\n\n---\n\n<sub>Windows installers are currently unsigned, so SmartScreen shows an unknown-publisher warning on first run. Every release is built from this repository by GitHub Actions.</sub>")
+          # Reassure without lying: the warning is real until Authenticode is
+          # set up (docs/SIGNING.md), and the checksums are the practical way a
+          # cautious user can verify a download today.
+          SIGNING=$(printf "\n\n---\n\n<sub>Windows installers are not code-signed yet, so SmartScreen may show an unknown-publisher warning on first run: choose \"More info\" then \"Run anyway\". NuvoraOS is open source, sends no telemetry, and every release is built from this repository by GitHub Actions. To verify a download, compare it with the SHA256SUMS file attached to the release - or build it yourself from source.</sub>")
 
           HEAD_BODY=$(git log -1 --pretty=format:"%b" --no-merges)
           if [ "$COMMIT_COUNT" -eq 1 ] || printf "%s" "$HEAD_BODY" | grep -qE "^(### |What's New:?$|Improvements:?$|Changed:?$|Bug Fixes:?$)"; then
@@ -425,3 +424,30 @@ jobs:
           OUT="NuvoraOS-Setup-${VERSION}.exe"
           cp "installer-app/src-tauri/target/release/nuvoraos-installer.exe" "$OUT"
           gh release upload "${{ github.ref_name }}" "$OUT" --clobber
+
+      # Checksums so a cautious user can verify what they downloaded (Windows
+      # has no signed installer yet, see docs/SIGNING.md).
+      - name: Publish checksums (Windows)
+        if: matrix.target == 'windows'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          {
+            sha256sum "NuvoraOS-Setup-${VERSION}.exe"
+            sha256sum "nuvoraos-${VERSION}-portable-windows-x64.zip"
+            sha256sum src-tauri/target/release/bundle/nsis/*-setup.exe
+          } > "SHA256SUMS-windows.txt"
+          cat "SHA256SUMS-windows.txt"
+          gh release upload "${{ github.ref_name }}" "SHA256SUMS-windows.txt" --clobber
+
+      - name: Publish checksums (Linux)
+        if: matrix.target == 'linux'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find src-tauri/target/release/bundle -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" \) -exec sha256sum {} \; > "SHA256SUMS-linux.txt"
+          cat "SHA256SUMS-linux.txt"
+          gh release upload "${{ github.ref_name }}" "SHA256SUMS-linux.txt" --clobber
