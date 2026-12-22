@@ -210,7 +210,7 @@ jobs:
       - name: Build Tauri App
         uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
@@ -328,7 +328,7 @@ jobs:
         if: matrix.target == 'linux'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           echo "AppImage: $(basename "$(ls "$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage)")"
@@ -358,7 +358,7 @@ jobs:
         if: matrix.target == 'linux' && (inputs.hotfix == true || inputs.hotfix == 'true')
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           MANIFEST=$(gh release download "${{ github.ref_name }}" --pattern latest.json --output -)
           PUB_DATE=$(date -u -d '26 hours ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -389,7 +389,7 @@ jobs:
         if: matrix.target == 'windows'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           gh release upload "${{ github.ref_name }}" "nuvoraos-${VERSION}-portable-windows-x64.zip" --clobber
@@ -418,7 +418,7 @@ jobs:
         if: matrix.target == 'windows'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           OUT="NuvoraOS-Setup-${VERSION}.exe"
@@ -431,7 +431,7 @@ jobs:
         if: matrix.target == 'windows'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           {
@@ -446,7 +446,7 @@ jobs:
         if: matrix.target == 'linux'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           find src-tauri/target/release/bundle -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" \) -exec sha256sum {} \; > "SHA256SUMS-linux.txt"
           cat "SHA256SUMS-linux.txt"
