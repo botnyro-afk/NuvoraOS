@@ -309,3 +309,10 @@ pub fn discord_logout(app: tauri::AppHandle) {
         let _ = std::fs::remove_file(path);
     }
 }
+
+/// Testing hook: the CI smoke test has no Discord account, so it runs with
+/// `NUVORAOS_SKIP_LOGIN=1` and the login gate steps aside.
+#[tauri::command]
+pub fn login_required() -> bool {
+    std::env::var("NUVORAOS_SKIP_LOGIN").is_err()
+}

@@ -201,6 +201,7 @@ fn main() {
             discord_auth::discord_login,
             discord_auth::discord_profile,
             discord_auth::discord_logout,
+            discord_auth::login_required,
             discord_rpc::discord_rpc_set_enabled,
             set_ignore_cursor_events,
             set_season_pointer_wanted,

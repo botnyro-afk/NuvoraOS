@@ -14,9 +14,14 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    invoke<boolean>("login_required")
+      .then((required) => {
+        if (!required && alive) setSignedIn(true);
+      })
+      .catch(() => {});
     invoke<unknown | null>("discord_profile")
       .then((profile) => {
-        if (alive) setSignedIn(!!profile);
+        if (alive && profile) setSignedIn(true);
       })
       .catch(() => {
         // A backend hiccup must not lock the whole app out.

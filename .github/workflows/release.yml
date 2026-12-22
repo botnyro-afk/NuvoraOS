@@ -300,6 +300,9 @@ jobs:
           export NUVORAOS_DEBUG_OPEN=calendar
           export WEBKIT_DISABLE_COMPOSITING_MODE=1
           export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+          # No Discord account in CI: the login gate steps aside so the notch
+          # can be smoke-tested.
+          export NUVORAOS_SKIP_LOGIN=1
 
           timeout 240 xvfb-run -a --server-args="-screen 0 1920x1080x24" \
             dbus-run-session -- "$APPIMAGE" > /tmp/nuvoraos-appimage.log 2>&1 &
