@@ -692,6 +692,9 @@ body {
 }
 
 .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 12px;
   color: var(--nuvoraos-text, white);
   font-size: 13px;
@@ -702,6 +705,15 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.menu-icon {
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+
+.menu-item:hover .menu-icon {
+  opacity: 1;
 }
 
 .menu-item:hover {

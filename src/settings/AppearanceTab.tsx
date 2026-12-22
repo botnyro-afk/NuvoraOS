@@ -1,4 +1,4 @@
-import { Palette, Droplet, Contrast, Droplets, Sun, Square, Maximize2, Layers, SwatchBook, Highlighter, ImagePlus, Snowflake, Zap, Sparkles, Lock, Music, Eye, RotateCcw } from "lucide-react";
+import { Palette, Droplet, Contrast, Droplets, Sun, Square, Maximize2, Layers, SwatchBook, Highlighter, ImagePlus, Snowflake, Zap, Sparkles, Lock, Music, Eye, RotateCcw, Type } from "lucide-react";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -43,6 +43,7 @@ import { prepareNuvoraOSLogo, resetNuvoraOSLogo, setNuvoraOSLogoSrc, useNuvoraOS
 import { isPremiumTheme } from "../store/catalog";
 import { ensurePacksSynced, entitlementHasAudioReactive, entitlementHasTheme, retryPacksNow, useEntitlements } from "../store/entitlements";
 import { arePacksLoaded, getPackSyncError, hasLoadedPack, useInstalledPacks } from "../packs/packStore";
+import { applyUiFont, readUiFont, UI_FONT_KEY, UI_FONTS, type UiFont } from "../uiFont";
 
 const STYLES = ["solid", "frosted", "liquid", "material"];
 
@@ -144,6 +145,13 @@ export function AppearanceTab({
     if (isPremiumTheme(value) && entitlementHasTheme(entitlements, value) && !hasLoadedPack(value)) {
       void ensurePacksSynced({ ids: [value], immediate: true });
     }
+  };
+  const [uiFont, setUiFont] = useState<UiFont>(readUiFont);
+  const changeUiFont = (value: UiFont) => {
+    setUiFont(value);
+    applyUiFont(value);
+    localStorage.setItem(UI_FONT_KEY, value);
+    invoke("save_setting", { key: UI_FONT_KEY, value }).catch(() => {});
   };
   const selectedLocked =
     isPremiumTheme(seasonTheme) && !entitlementHasTheme(entitlements, seasonTheme);
@@ -269,6 +277,8 @@ export function AppearanceTab({
     { value: "onyx", label: t("appearance.season.onyx"), tone: "onyx" },
     { value: "maple", label: t("appearance.season.maple"), tone: "maple" },
     { value: "sakura", label: t("appearance.season.sakura"), tone: "sakura" },
+    { value: "gta6", label: t("appearance.season.gta6"), tone: "gta6" },
+    { value: "vice", label: t("appearance.season.vice"), tone: "vice" },
     { value: "blush", label: t("appearance.season.blush"), tone: "blush" },
     { value: "lotus", label: t("appearance.season.lotus"), tone: "lotus" },
     { value: "tentacle", label: t("appearance.season.tentacle"), tone: "tentacle" },
@@ -571,6 +581,27 @@ export function AppearanceTab({
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                           <circle cx="12" cy="12" r="8" />
                           <path d="m6.5 6.5 11 11" />
+                        </svg>
+                      )}
+                      {opt.value === "gta6" && (
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                          {/* Vice City sunset: low sun, palm and sea lines. */}
+                          <circle cx="13.4" cy="9.2" r="3.6" fill="currentColor" fillOpacity="0.28" />
+                          <path d="M3.4 15.2h17.2" />
+                          <path d="M7.2 18.4h13.4" opacity="0.55" />
+                          <path d="M9.8 15.2c0-3.2-.6-5.4-2-6.8" />
+                          <path d="M7.8 8.4c1.2-1.5 2.8-1.9 4.6-1.2M7.8 8.4c-.4-1.9.2-3.4 1.8-4.4M7.8 8.4c-1.6-.9-3.1-.9-4.6 0" />
+                        </svg>
+                      )}
+                      {opt.value === "vice" && (
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                          {/* Palm silhouettes behind a VI monogram. */}
+                          <path d="M5.2 14.6c0-2.4.5-4.2 1.6-5.4" />
+                          <path d="M6.8 9.2c-1-1.2-2.2-1.6-3.6-1.1M6.8 9.2c.3-1.5-.2-2.8-1.4-3.6M6.8 9.2c1.2-.8 2.4-.9 3.6-.2" opacity="0.8" />
+                          <path d="M18.6 15.4c0-1.8-.3-3.1-1-4" />
+                          <path d="M17.6 11.4c.8-.9 1.8-1.2 3-.8M17.6 11.4c-.2-1.2.2-2.2 1.1-2.9" opacity="0.8" />
+                          <path d="M9.2 6.6 10.6 16M14.8 6.6l-1.4 9.4" />
+                          <path d="M8.4 6.6h7.2" />
                         </svg>
                       )}
                     </span>
@@ -1068,6 +1099,41 @@ export function AppearanceTab({
             </SettingRow>
           </>
         )}
+      </SettingSection>
+
+      <SettingSection
+        id="appearance-fonts"
+        title={
+          <>
+            {t("appearance.fonts")} <span className="new-badge">{t("badge.new")}</span>
+          </>
+        }
+        defaultOpen
+      >
+        <SettingRow
+          icon={Type}
+          label={t("appearance.fonts")}
+          desc={t("appearance.fonts.desc")}
+          divider={false}
+        />
+        <div className="font-grid" role="radiogroup" aria-label={t("appearance.fonts")}>
+          {UI_FONTS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={uiFont === option.value}
+              className={`font-tile${uiFont === option.value ? " active" : ""}`}
+              onClick={() => changeUiFont(uiFont === option.value ? "modern" : option.value)}
+            >
+              <span className="font-tile-sample" style={{ fontFamily: option.stack }}>
+                Aa
+              </span>
+              <span className="font-tile-name">{t(option.labelKey)}</span>
+              {option.value === "gta" && <span className="font-tile-flag">GTA VI</span>}
+            </button>
+          ))}
+        </div>
       </SettingSection>
 
       <SettingSection id="appearance-display" title={t("appearance.display.group")}>

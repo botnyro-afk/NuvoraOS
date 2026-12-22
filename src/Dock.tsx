@@ -22,7 +22,8 @@ import { useNuvoraOSLogo } from "./nuvoraosLogo";
 const SeasonLayer = lazy(() =>
   import("./components/SeasonLayer").then((m) => ({ default: m.SeasonLayer })),
 );
-import { Zap } from "lucide-react";
+import { ViceCoast } from "./components/NeonCoastLayer";
+import { Zap, Plus, CalendarDays, Settings as SettingsIcon, ListChecks, RotateCcw, Trash2, Power, Copy, Pin, PinOff, Image as ImageIcon, X, AppWindow, SlidersHorizontal } from "lucide-react";
 interface AppInfo {
   name: string;
   path: string;
@@ -1782,6 +1783,12 @@ const Dock = memo(function Dock() {
           revision={dockItems.length}
           radius={(isImpacted || isExpanded) && !isHidden ? 18 : 17}
         />
+        <ViceCoast
+          edge="top"
+          openBottom
+          paused={isHidden || !isExpanded}
+          radius={(isImpacted || isExpanded) && !isHidden ? 18 : 17}
+        />
         </Suspense>
         <AnimatePresence>
           {isExpanded && (
@@ -2281,6 +2288,7 @@ const Dock = memo(function Dock() {
               {contextMenu.app.is_running && contextMenu.app.path !== 'start' && (
                 <>
                   <div className="menu-item" onClick={() => { handleNewInstance(contextMenu.app!); closeMenu(); }}>
+                    <Copy size={14} strokeWidth={1.9} className="menu-icon" />
                     {t("dockmenu.newInstance")}
                   </div>
                   <div className="menu-divider" />
@@ -2288,6 +2296,11 @@ const Dock = memo(function Dock() {
               )}
               {contextMenu.app.path !== 'start' && (
                 <div className="menu-item" onClick={() => togglePin(contextMenu.app!)}>
+                  {contextMenu.app.is_pinned ? (
+                    <PinOff size={14} strokeWidth={1.9} className="menu-icon" />
+                  ) : (
+                    <Pin size={14} strokeWidth={1.9} className="menu-icon" />
+                  )}
                   {contextMenu.app.is_pinned ? t("dockmenu.unpin") : t("dockmenu.pin")}
                 </div>
               )}
@@ -2303,6 +2316,7 @@ const Dock = memo(function Dock() {
                       document.getElementById('icon-file-input')?.click();
                     }, 50);
                   }}>
+                    <ImageIcon size={14} strokeWidth={1.9} className="menu-icon" />
                     {t("dockmenu.changeIcon")}
                   </div>
                   {(() => {
@@ -2313,6 +2327,7 @@ const Dock = memo(function Dock() {
                         handleRemoveCustomIcon(contextMenu.app!);
                         closeMenu();
                       }}>
+                        <RotateCcw size={14} strokeWidth={1.9} className="menu-icon" />
                         {t("dockmenu.resetIcon")}
                       </div>
                     ) : null;
@@ -2331,6 +2346,7 @@ const Dock = memo(function Dock() {
                       closeMenu();
                     }
                   }}>
+                    <X size={14} strokeWidth={1.9} className="menu-icon" />
                     {t("dockmenu.quitApp", { name: contextMenu.app.name })}
                   </div>
                 </>
@@ -2338,6 +2354,7 @@ const Dock = memo(function Dock() {
               <div className="menu-divider" />
               {menuVisible("addApp") && (
                 <div className="menu-item" onClick={() => { setShowAddPopup(true); closeMenu(); }}>
+                  <Plus size={14} strokeWidth={1.9} className="menu-icon" />
                   {t("dockmenu.addApp")}
                 </div>
               )}
@@ -2350,15 +2367,22 @@ const Dock = memo(function Dock() {
                     closeMenu();
                   }}
                 >
+                  <AppWindow size={14} strokeWidth={1.9} className="menu-icon" />
                   {shortcut.label}
                 </div>
               ))}
               <div className="menu-divider" />
               {menuVisible("calendar") && (
-                <div className="menu-item" onClick={() => { invoke('open_calendar_window'); closeMenu(); }}>{t("dockmenu.openCalendar")}</div>
+                <div className="menu-item" onClick={() => { invoke('open_calendar_window'); closeMenu(); }}>
+                  <CalendarDays size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.openCalendar")}
+                </div>
               )}
               {menuVisible("settings") && (
-                <div className="menu-item" onClick={() => { invoke('open_settings_window'); closeMenu(); }}>{t("dockmenu.openSettings")}</div>
+                <div className="menu-item" onClick={() => { invoke('open_settings_window'); closeMenu(); }}>
+                  <SettingsIcon size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.openSettings")}
+                </div>
               )}
               {menuVisible("fpsBoost") && (
                 <div
@@ -2368,29 +2392,45 @@ const Dock = memo(function Dock() {
                     closeMenu();
                   }}
                 >
-                  <Zap size={14} style={{ marginRight: 6, color: fpsThrottled ? "#10b981" : "inherit" }} />
+                  <Zap size={14} strokeWidth={1.9} className="menu-icon" style={{ color: fpsThrottled ? "#10b981" : undefined }} />
                   {fpsThrottled ? t("dockmenu.fpsBoostActive") : t("dockmenu.fpsBoostInactive")}
                 </div>
               )}
               {menuVisible("taskManager") && (
-                <div className="menu-item" onClick={() => { invoke('open_app', { appName: 'taskmgr' }); closeMenu(); }}>{t("dockmenu.taskManager")}</div>
+                <div className="menu-item" onClick={() => { invoke('open_app', { appName: 'taskmgr' }); closeMenu(); }}>
+                  <ListChecks size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.taskManager")}
+                </div>
               )}
               {menuVisible("restart") && (
-                <div className="menu-item" onClick={() => invoke('restart_nuvoraos')}>{t("general.restart")}</div>
+                <div className="menu-item" onClick={() => invoke('restart_nuvoraos')}>
+                  <RotateCcw size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("general.restart")}
+                </div>
               )}
               {menuVisible("clearIcons") && (
-                <div className="menu-item" onClick={() => { handleClearIconCache(); closeMenu(); }}>{t("dockmenu.clearIconCache")}</div>
+                <div className="menu-item" onClick={() => { handleClearIconCache(); closeMenu(); }}>
+                  <Trash2 size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.clearIconCache")}
+                </div>
               )}
-              <div className="menu-item" onClick={openDockMenuSettings}>{t("dockmenu.customize")}</div>
+              <div className="menu-item" onClick={openDockMenuSettings}>
+                <SlidersHorizontal size={14} strokeWidth={1.9} className="menu-icon" />
+                {t("dockmenu.customize")}
+              </div>
               <div className="menu-divider" />
               {menuVisible("quit") && (
-                <div className="menu-item quit" onClick={() => invoke('quit_nuvoraos')}>{t("general.quit")}</div>
+                <div className="menu-item quit" onClick={() => invoke('quit_nuvoraos')}>
+                  <Power size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("general.quit")}
+                </div>
               )}
             </>
           ) : (
             <>
               {menuVisible("addApp") && (
                 <div className="menu-item" onClick={() => { setShowAddPopup(true); closeMenu(); }}>
+                  <Plus size={14} strokeWidth={1.9} className="menu-icon" />
                   {t("dockmenu.addApp")}
                 </div>
               )}
@@ -2403,15 +2443,22 @@ const Dock = memo(function Dock() {
                     closeMenu();
                   }}
                 >
+                  <AppWindow size={14} strokeWidth={1.9} className="menu-icon" />
                   {shortcut.label}
                 </div>
               ))}
               <div className="menu-divider" />
               {menuVisible("calendar") && (
-                <div className="menu-item" onClick={() => { invoke('open_calendar_window'); closeMenu(); }}>{t("dockmenu.openCalendar")}</div>
+                <div className="menu-item" onClick={() => { invoke('open_calendar_window'); closeMenu(); }}>
+                  <CalendarDays size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.openCalendar")}
+                </div>
               )}
               {menuVisible("settings") && (
-                <div className="menu-item" onClick={() => { invoke('open_settings_window'); closeMenu(); }}>{t("dockmenu.openSettings")}</div>
+                <div className="menu-item" onClick={() => { invoke('open_settings_window'); closeMenu(); }}>
+                  <SettingsIcon size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.openSettings")}
+                </div>
               )}
               {menuVisible("fpsBoost") && (
                 <div
@@ -2421,23 +2468,38 @@ const Dock = memo(function Dock() {
                     closeMenu();
                   }}
                 >
-                  <Zap size={14} style={{ marginRight: 6, color: fpsThrottled ? "#10b981" : "inherit" }} />
+                  <Zap size={14} strokeWidth={1.9} className="menu-icon" style={{ color: fpsThrottled ? "#10b981" : undefined }} />
                   {fpsThrottled ? t("dockmenu.fpsBoostActive") : t("dockmenu.fpsBoostInactive")}
                 </div>
               )}
               {menuVisible("taskManager") && (
-                <div className="menu-item" onClick={() => { invoke('open_app', { appName: 'taskmgr' }); closeMenu(); }}>{t("dockmenu.taskManager")}</div>
+                <div className="menu-item" onClick={() => { invoke('open_app', { appName: 'taskmgr' }); closeMenu(); }}>
+                  <ListChecks size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.taskManager")}
+                </div>
               )}
               {menuVisible("restart") && (
-                <div className="menu-item" onClick={() => invoke('restart_nuvoraos')}>{t("general.restart")}</div>
+                <div className="menu-item" onClick={() => invoke('restart_nuvoraos')}>
+                  <RotateCcw size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("general.restart")}
+                </div>
               )}
               {menuVisible("clearIcons") && (
-                <div className="menu-item" onClick={() => { handleClearIconCache(); closeMenu(); }}>{t("dockmenu.clearIconCache")}</div>
+                <div className="menu-item" onClick={() => { handleClearIconCache(); closeMenu(); }}>
+                  <Trash2 size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("dockmenu.clearIconCache")}
+                </div>
               )}
-              <div className="menu-item" onClick={openDockMenuSettings}>{t("dockmenu.customize")}</div>
+              <div className="menu-item" onClick={openDockMenuSettings}>
+                <SlidersHorizontal size={14} strokeWidth={1.9} className="menu-icon" />
+                {t("dockmenu.customize")}
+              </div>
               <div className="menu-divider" />
               {menuVisible("quit") && (
-                <div className="menu-item quit" onClick={() => invoke('quit_nuvoraos')}>{t("general.quit")}</div>
+                <div className="menu-item quit" onClick={() => invoke('quit_nuvoraos')}>
+                  <Power size={14} strokeWidth={1.9} className="menu-icon" />
+                  {t("general.quit")}
+                </div>
               )}
             </>
           )}

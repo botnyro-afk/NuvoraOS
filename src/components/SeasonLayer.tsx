@@ -917,16 +917,22 @@ function buildPerimeterLayers(
     season === "rain" ? "#1f6b31"
     : season === "blossom" ? "#5a3a2c"
     : season === "gilded" ? "#8a5a12"
+    : season === "gta6" ? "#5c1140"
+    : season === "vice" ? "#3b0f5e"
     : "#6b3d1c";
   const stemSecondary =
     season === "rain" ? "#43a556"
     : season === "blossom" ? "#8a5c47"
     : season === "gilded" ? "#d9a52e"
+    : season === "gta6" ? "#ff2d95"
+    : season === "vice" ? "#e0218a"
     : "#a2682f";
   const stemHighlight =
     season === "rain" ? "#b6f5c2"
     : season === "blossom" ? "#d9b8a2"
     : season === "gilded" ? "#ffe8a3"
+    : season === "gta6" ? "#9df3ff"
+    : season === "vice" ? "#ff8a5c"
     : "#f0bd7a";
 
   const stemClose = vineClosed ? " Z" : "";
@@ -968,12 +974,25 @@ function buildPerimeterLayers(
       season === "gilded" ? "rgba(60,38,4,0.4)"
       : season === "eclipse" ? "rgba(0,0,0,0.78)"
       : season === "helios" ? "rgba(120,72,8,0.36)"
+      : season === "gta6" ? "rgba(45,0,32,0.4)"
+      : season === "vice" ? "rgba(20,0,25,0.42)"
       : "rgba(16,10,5,0.26)";
+    // Vice follows the GTA VI logo: violet at the top of the screen, magenta
+    // in the middle, sunset orange at the bottom.
+    const sunT = clamp(((aPts[g.from].y + aPts[g.to].y) / 2) / Math.max(1, H), 0, 1);
+    const neonHighlight =
+      season === "vice"
+        ? sunT < 0.34
+          ? "#b26bff"
+          : sunT < 0.67
+            ? "#ff4fa3"
+            : "#ff9a5c"
+        : stemHighlight;
     const layers =
       `<path d="${dA}" fill="none" stroke="${stemShadow}" stroke-width="${season === "eclipse" ? 5.4 : 5.0}" stroke-linejoin="round"/>` +
       `<path d="${dA}" fill="none" stroke="${stemPrimary}" stroke-width="${season === "eclipse" ? 2.8 : 2.2}" stroke-linejoin="round"/>` +
       `<path d="${dB}" fill="none" stroke="${stemSecondary}" stroke-width="1.5" stroke-linejoin="round" opacity="0.95"/>` +
-      `<path d="${dB}" fill="none" stroke="${stemHighlight}" stroke-width="${season === "eclipse" || season === "helios" ? 0.7 : 0.6}" stroke-linejoin="round" opacity="${season === "eclipse" || season === "helios" ? 0.78 : 0.68}"/>`;
+      `<path d="${dB}" fill="none" stroke="${neonHighlight}" stroke-width="${season === "eclipse" || season === "helios" ? 0.7 : 0.6}" stroke-linejoin="round" opacity="${season === "eclipse" || season === "helios" ? 0.78 : 0.68}"/>`;
 
     const A = aPts[g.from];
     const B = aPts[g.to];
@@ -1015,15 +1034,23 @@ function buildPerimeterLayers(
       ? ["#ee6b26", "#ffa32b", "#d6401f", "#ffd12f", "#e85c22"]
       : season === "gilded"
       ? ["#b47a16", "#d9a52e", "#f0c44e", "#ffe08a", "#8f6210"]
+      : season === "gta6"
+      ? ["#ff2d95", "#ff6ac1", "#00e5ff", "#ffb03a", "#c77dff"]
+      : season === "vice"
+      ? ["#8a3bd6", "#d1408f", "#ff7a4d", "#6a1fa0", "#ff4fa3"]
       : ["#4f9a46", "#68b457", "#3f8a3b"];
   const leafEdge =
     season === "rain" ? "rgba(9,48,20,0.6)"
     : season === "blossom" ? "rgba(64,30,20,0.5)"
     : season === "gilded" ? "rgba(96,60,6,0.6)"
+    : season === "gta6" ? "rgba(70,0,45,0.55)"
+    : season === "vice" ? "rgba(40,0,30,0.6)"
     : "rgba(72,26,8,0.55)";
   const leafVein =
     season === "rain" ? "rgba(225,255,232,0.72)"
     : season === "gilded" ? "rgba(255,246,205,0.8)"
+    : season === "gta6" ? "rgba(255,235,250,0.78)"
+    : season === "vice" ? "rgba(255,230,245,0.75)"
     : "rgba(255,245,225,0.6)";
 
   const isCompactSpan = spanLen < 240;
@@ -1343,6 +1370,67 @@ function buildPerimeterLayers(
             `<path d="M0,0 C1.7,-1.9 4.4,-1.7 6,0 C4.4,1.7 1.7,1.9 0,0 Z" fill="${leafShades[(li + 2) % leafShades.length]}" stroke="${leafEdge}" stroke-width="0.3" opacity="0.95"/>` +
             `</g>`
         );
+      }
+
+      if (season === "gta6" && seededNoise(li, 619) > 0.45) {
+        // Warm sun glint with a neon rim.
+        pushOrn(
+          `<g transform="translate(${fmt(x + p.nx * 2.0)},${fmt(y + p.ny * 2.0)}) scale(${fmt(0.8 + sc * 0.35)})">` +
+            `<path d="M0,-2.6 L0.6,-0.7 L2.6,0 L0.6,0.7 L0,2.6 L-0.6,0.7 L-2.6,0 L-0.6,-0.7 Z" fill="#ffd166" opacity="0.9"/>` +
+            `<circle r="0.7" fill="#fff6e0"/>` +
+            `</g>`
+        );
+      } else if (season === "gta6" && seededNoise(li, 623) > 0.52) {
+        // Palm-frond fan: five teal leaves around a pink heart.
+        const fronds = [-56, -28, 0, 28, 56]
+          .map(
+            (deg) =>
+              `<path d="M0,0 C2.4,-1.8 4.8,-1.6 6.8,0.1" transform="rotate(${deg})" fill="none" stroke="#00e5ff" stroke-width="0.52" stroke-linecap="round" opacity="0.85"/>`
+          )
+          .join("");
+        pushOrn(
+          `<g transform="translate(${fmt(x)},${fmt(y)}) scale(${fmt(sc * 0.85)})">` +
+            fronds +
+            `<circle r="0.6" fill="#ff2d95"/>` +
+            `</g>`
+        );
+      }
+
+      if (season === "vice") {
+        const pick = seededNoise(li, 619);
+        if (pick > 0.78) {
+          // Synthwave sun: a pink disc cut by dark horizon lines.
+          pushOrn(
+            `<g transform="translate(${fmt(x + p.nx * 2.4)},${fmt(y + p.ny * 2.4)}) scale(${fmt(0.85 + sc * 0.4)})">` +
+              `<circle r="4.2" fill="#ff5fa2"/>` +
+              `<circle r="3.0" fill="#ffb03a" opacity="0.85"/>` +
+              `<rect x="-4.4" y="0.7" width="8.8" height="0.65" fill="#14041c"/>` +
+              `<rect x="-4.4" y="2.2" width="8.8" height="0.75" fill="#14041c"/>` +
+              `<rect x="-4.4" y="3.7" width="8.8" height="0.85" fill="#14041c"/>` +
+              `</g>`
+          );
+        } else if (pick > 0.56) {
+          // The "VI" monogram, white on a dark outline like the official logo.
+          pushOrn(
+            `<g transform="translate(${fmt(x)},${fmt(y)}) rotate(${fmt(outAng)}) scale(${fmt(sc * 0.9)})">` +
+              `<text x="0" y="1.9" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="6.4" font-weight="700" fill="#fff6fb" stroke="#3d1046" stroke-width="0.35">VI</text>` +
+              `</g>`
+          );
+        } else if (pick > 0.32) {
+          // Palm silhouette: dark fronds fanned from a thin trunk.
+          const fronds = [-64, -32, 0, 32, 64]
+            .map(
+              (deg) =>
+                `<path d="M0,0 C2.8,-2.2 5.6,-1.8 7.8,0.2" transform="rotate(${deg})" fill="none" stroke="#3d1046" stroke-width="0.85" stroke-linecap="round" opacity="0.92"/>`
+            )
+            .join("");
+          pushOrn(
+            `<g transform="translate(${fmt(x)},${fmt(y)}) scale(${fmt(sc * 0.85)})">` +
+              `<path d="M0,3.6 C0.3,1.6 0.4,-0.2 0,0" stroke="#3d1046" stroke-width="0.7" stroke-linecap="round" fill="none"/>` +
+              fronds +
+              `</g>`
+          );
+        }
       }
 
       if (season === "rain" && seededNoise(li, 619) > 0.5) {

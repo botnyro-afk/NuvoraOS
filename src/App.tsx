@@ -46,6 +46,7 @@ import { startLaunchPreview } from "./season";
 const SeasonLayer = lazy(() =>
   import("./components/SeasonLayer").then((m) => ({ default: m.SeasonLayer })),
 );
+import { ViceCoast } from "./components/NeonCoastLayer";
 import { AiMarkdown } from "./aiMarkdown";
 import { AI_MAX_IMAGES, fileToAiImage, imageFilesFrom, imageFilesFromDataTransfer, type AiImage } from "./aiImage";
 import { playAgentSound } from "./agentSounds";
@@ -1676,6 +1677,11 @@ function App() {
     parseNotifHistory(localStorage.getItem("nuvoraos-notif-history"))
   );
   const notifTimerRef = useRef<any>(null);
+  // The notification listener reads these through refs: if it depended on the
+  // arrays themselves, the first notification from a new app would re-subscribe
+  // the effect and cancel its own auto-hide timer, leaving the pill stuck.
+  const notifKnownRef = useRef(notifKnownApps);
+  const notifMutedRef = useRef(notifMutedApps);
 
   const cycleMediaSkin = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -3378,9 +3384,10 @@ function App() {
         const appName = event.payload.app || "Windows";
         // Per-app switches from the notification centre: a muted app is
         // dropped before it is shown.
-        if (notifMutedApps.includes(appName)) return;
-        if (!notifKnownApps.includes(appName)) {
-          const next = [...notifKnownApps, appName];
+        if (notifMutedRef.current.includes(appName)) return;
+        if (!notifKnownRef.current.includes(appName)) {
+          const next = [...notifKnownRef.current, appName];
+          notifKnownRef.current = next;
           setNotifKnownApps(next);
           localStorage.setItem("nuvoraos-notif-known-apps", JSON.stringify(next));
           invoke("save_setting", { key: "nuvoraos-notif-known-apps", value: JSON.stringify(next) }).catch(() => {});
@@ -3392,11 +3399,12 @@ function App() {
           return next;
         });
         setActiveNotif(event.payload);
-        if (notchMode === "peek") triggerEventPeek(4800);
+        if (notchMode === "peek") triggerEventPeek(10000);
         if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+        // Ten seconds on screen, then it lives only in the notification centre.
         notifTimerRef.current = setTimeout(() => {
           setActiveNotif(null);
-        }, 4500);
+        }, 10000);
       }
     );
     return () => {
@@ -3427,7 +3435,7 @@ function App() {
   const agentWings = !!agentActivity && isNotchWindow && !isHovered && (nuvoraosMode === 'status' || isMusicMode);
 
   // The AI and Pomodoro/Breath hub only own the notch while they are actually on screen.
-  const aiVisible = aiOpen && isExpanded && isHovered && !isHidden && nuvoraosMode === 'command-center';
+  const aiVisible = aiOpen && isExpanded && !isHidden && nuvoraosMode === 'command-center';
   const wellbeingVisible = wellbeingOpen && isExpanded && (isHovered || (wellbeingTab === "breath" && breathPinned)) && !isHidden && nuvoraosMode === 'command-center';
   const pomoAlertVisible = !!pomoAlert && isExpanded && !isHidden && !aiVisible && !wellbeingVisible && nuvoraosMode !== 'tour' && nuvoraosMode !== 'whats-new' && nuvoraosMode !== 'shelf' && nuvoraosMode !== 'calendar';
   const waterReminderVisible = waterReminder && !pomoAlertVisible && isExpanded && !isHidden && !aiVisible && !wellbeingVisible && nuvoraosMode !== 'tour' && nuvoraosMode !== 'whats-new' && nuvoraosMode !== 'shelf' && nuvoraosMode !== 'calendar';
@@ -3924,6 +3932,11 @@ function App() {
           paused={isHidden || lowFx}
           radius={isCalendarMode ? 28 : 18}
           edge={notchBottomRight ? "top" : "bottom"}
+        />
+        <ViceCoast
+          edge={notchBottomRight ? "top" : "bottom"}
+          radius={isCalendarMode ? 28 : 18}
+          paused={isHidden || lowFx}
         />
         </Suspense>
 
@@ -4635,7 +4648,19 @@ function App() {
                     transition={{ type: "spring", stiffness: 400, damping: 30 }}
                   >
                     {aiVisible && (
-                      <div className="ai-panel" onClick={(e) => e.stopPropagation()}>
+                      <div
+                        className="ai-panel"
+                        onClick={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          // Clicking the panel used to hand activation back to
+                          // the app underneath (the notch is a no-activate,
+                          // click-through window), so the window blurred and
+                          // the panel closed itself mid-typing. Re-borrow the
+                          // keyboard on every press inside it.
+                          invoke("set_window_keyboard_focus", { enabled: true }).catch(() => {});
+                        }}
+                      >
                         <div className="ai-head">
                           <span className={`ai-title ai-brand-${aiProvider}`}>
                             <AiProviderIcon provider={aiProvider} />
@@ -4880,7 +4905,6 @@ function App() {
                                   e.stopPropagation();
                                   if (e.key === "Escape") closeAi();
                                 }}
-                                disabled={aiBusy}
                               />
                               <button
                                 type="submit"

@@ -38,7 +38,9 @@ export type SeasonEffect =
   | "blush"
   | "lotus"
   | "maple"
-  | "sakura";
+  | "sakura"
+  | "gta6"
+  | "vice";
 
 export const SEASON_SETTING = "nuvoraos-season-theme";
 
@@ -66,6 +68,8 @@ export const SEASON_EFFECTS: SeasonEffect[] = [
   "lotus",
   "maple",
   "sakura",
+  "gta6",
+  "vice",
 ];
 
 /** Themes that grow the ivy-style vine on the perimeter. */
@@ -77,7 +81,8 @@ export function isVineSeason(season: string | null | undefined): boolean {
     season === "minecraft" || season === "rdr" ||
     season === "aurora" || season === "christmas" || season === "arcane" ||
     season === "mosaic" || season === "onyx" || season === "blush" ||
-    season === "lotus" || season === "maple" || season === "sakura";
+    season === "lotus" || season === "maple" || season === "sakura" ||
+    season === "gta6" || season === "vice";
 }
 
 /** The calendar pick, for `auto`. Northern hemisphere, month-based. */
@@ -114,6 +119,9 @@ export function resolveSeason(raw: string | null | undefined, now = new Date()):
   // Deluxe vine-garland editions of the free autumn / blossom themes.
   if (value === "maple" || value === "autumn-deluxe" || value === "sonbahar-deluxe") return "maple";
   if (value === "sakura" || value === "blossom-deluxe" || value === "kiraz-deluxe") return "sakura";
+  // Vice City sunset: neon pink, cyan and palm leaves.
+  if (value === "gta6" || value === "gta") return "gta6";
+  if (value === "vice" || value === "vice-city" || value === "gta-vi") return "vice";
   // Legacy names from the first release of the effect.
   if (value === "winter") return "snow";
   if (value === "spring") return "blossom";

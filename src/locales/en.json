@@ -1210,5 +1210,15 @@
   "notifCenter.clear": "Clear",
   "notifCenter.empty": "No notifications",
   "notifCenter.back": "Back",
-  "notifCenter.dismiss": "Dismiss"
+  "notifCenter.dismiss": "Dismiss",
+  "appearance.fonts": "Fonts",
+  "appearance.fonts.desc": "The typeface used everywhere in the app. Click the selected one again to go back to the default.",
+  "appearance.font.modern": "Modern",
+  "appearance.font.classic": "Classic",
+  "appearance.font.gta": "GTA VI",
+  "appearance.font.elegant": "Elegant",
+  "appearance.font.tech": "Technical",
+  "appearance.season.vice": "Vice Neon (GTA VI)",
+  "appearance.season.gta6": "GTA VI (Vice City)",
+  "dock.startIcon.proLocked": "Custom start icon is a Pro feature"
 }

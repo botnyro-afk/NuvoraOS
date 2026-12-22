@@ -5400,3 +5400,111 @@ input:checked + .slider:before {
 .notif-status-btn:hover {
   background: rgba(124, 108, 255, 0.24);
 }
+
+/* ---------------------------------------------------------------- fonts */
+
+.new-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(135deg, #b39dff, #7c6cff 55%, #ff8fb3);
+  box-shadow: 0 2px 8px rgba(124, 108, 255, 0.4);
+  vertical-align: middle;
+}
+
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  padding: 4px 14px 14px;
+}
+
+.font-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-color);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.font-tile:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.font-tile.active {
+  border-color: color-mix(in srgb, var(--nuvoraos-accent, #8a8aff) 60%, transparent);
+  background: color-mix(in srgb, var(--nuvoraos-accent, #8a8aff) 12%, rgba(255, 255, 255, 0.02));
+}
+
+.font-tile-sample {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--text-color);
+}
+
+.font-tile-name {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.font-tile.active .font-tile-name {
+  color: var(--text-color);
+}
+
+.font-tile-flag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #ffd6e8;
+  background: linear-gradient(135deg, rgba(255, 45, 149, 0.35), rgba(0, 229, 255, 0.25));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.season-tone-vice .season-card-glyph { color: #ff7ac8; }
+
+.season-tone-vice.active {
+  background: rgba(255, 45, 149, 0.12);
+  border-color: rgba(255, 122, 200, 0.6);
+}
+
+.season-tone-gta6 .season-card-glyph { color: #ff9ad0; }
+
+.season-tone-gta6.active {
+  background: rgba(255, 45, 149, 0.12);
+  border-color: rgba(255, 154, 208, 0.6);
+}
+
+.start-icon-pro-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: linear-gradient(135deg, #b39dff, #7c6cff 55%, #ff8fb3);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}

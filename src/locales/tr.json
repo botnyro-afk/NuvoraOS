@@ -1210,5 +1210,15 @@
   "notifCenter.clear": "Temizle",
   "notifCenter.empty": "Bildirim yok",
   "notifCenter.back": "Geri",
-  "notifCenter.dismiss": "Kapat"
+  "notifCenter.dismiss": "Kapat",
+  "appearance.fonts": "Yazı Tipleri",
+  "appearance.fonts.desc": "Uygulamanın her yerinde kullanılan yazı tipi. Seçili tipe tekrar tıklarsan varsayılana döner.",
+  "appearance.font.modern": "Modern",
+  "appearance.font.classic": "Klasik",
+  "appearance.font.gta": "GTA VI",
+  "appearance.font.elegant": "Zarif",
+  "appearance.font.tech": "Teknik",
+  "appearance.season.vice": "Vice Neon (GTA VI)",
+  "appearance.season.gta6": "GTA VI (Vice City)",
+  "dock.startIcon.proLocked": "Özel başlat simgesi Pro özelliğidir"
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Monitor, Eye, EyeOff, BellDot, Square, Search, Shuffle, MonitorCheck, CalendarDays, Maximize2, Keyboard, Sparkles, RotateCcw, LayoutGrid, Trash2, HardDrive, ChevronUp, TextSearch, Settings, ListChecks, Power, Plus, X, Zap } from "lucide-react";
+import { Monitor, Eye, EyeOff, BellDot, Square, Search, Shuffle, MonitorCheck, CalendarDays, Maximize2, Keyboard, Sparkles, RotateCcw, LayoutGrid, Trash2, HardDrive, ChevronUp, TextSearch, Settings, ListChecks, Power, Plus, X, Zap, Lock } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingSection } from "./SettingSection";
 import { Dropdown } from "./Dropdown";
@@ -10,6 +11,7 @@ import type { MonitorInfo, MonitorMode } from "./types";
 import { usePerMonitor } from "./usePerMonitor";
 import { useT } from "../i18n";
 import { useNuvoraOSLogo, prepareNuvoraOSLogo } from "../nuvoraosLogo";
+import { DEV_UNLOCK, useEntitlements } from "../store/entitlements";
 import type { DockMenuShortcut } from "./useSettings";
 import { HideDelay } from "./HideDelay";
 import { PreviewDelay } from "./PreviewDelay";
@@ -243,6 +245,9 @@ export function DockTab({
   toggleFpsThrottled,
 }: DockTabProps) {
   const t = useT();
+  const entitlements = useEntitlements();
+  // The custom start logo is the Pro extra; the two presets stay free.
+  const isPro = DEV_UNLOCK || entitlements.allAccess || entitlements.themes.length > 0 || entitlements.pets;
   // The "NuvoraOS" tile previews whatever logo the user picked.
   const nuvoraosLogo = useNuvoraOSLogo();
   const perMonitor = usePerMonitor(dockMode, dockModeByMonitor, replaceDockModes, monitors);
@@ -676,9 +681,15 @@ export function DockTab({
                   </div>
                 ))}
                 <div
-                  onClick={() => { if (!startIconBusy) document.getElementById("start-icon-file-input")?.click(); }}
-                  style={{ ...startIconTileStyle(startIcon.startsWith("custom:")), opacity: startIconBusy ? 0.6 : 1 }}
-                  title={t("dock.startIcon.custom")}
+                  onClick={() => {
+                    if (!isPro) {
+                      void emit("settings-navigate", "store");
+                      return;
+                    }
+                    if (!startIconBusy) document.getElementById("start-icon-file-input")?.click();
+                  }}
+                  style={{ ...startIconTileStyle(startIcon.startsWith("custom:")), opacity: startIconBusy ? 0.6 : 1, position: "relative" }}
+                  title={isPro ? t("dock.startIcon.custom") : t("dock.startIcon.proLocked")}
                 >
                   {startIcon.startsWith("custom:") ? (
                     <img
@@ -687,6 +698,11 @@ export function DockTab({
                       style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "8px" }}
                       draggable={false}
                     />
+                  ) : !isPro ? (
+                    <>
+                      <Lock size={16} strokeWidth={1.8} />
+                      <span className="start-icon-pro-badge">PRO</span>
+                    </>
                   ) : (
                     <span style={{ fontSize: "20px" }}>+</span>
                   )}

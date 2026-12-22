@@ -196,6 +196,53 @@ export function renderThemePetSvg(season: SeasonEffect | null, uid = ""): React.
           <circle cx="13.2" cy="7.5" r="0.55" fill="#fff9e2"/><circle cx="14.8" cy="7.5" r="0.55" fill="#fff9e2"/>
         </svg>
       );
+    case "vice":
+      return (
+        <svg viewBox="0 0 32 28" width="29" height="25" fill="none">
+          <defs>
+            <linearGradient id={`petFlamingoBody${s}`} x1="0.1" y1="0.1" x2="0.9" y2="1">
+              <stop offset="0%" stopColor="#ffd6e8"/>
+              <stop offset="45%" stopColor="#ff8fc0"/>
+              <stop offset="100%" stopColor="#d63f7c"/>
+            </linearGradient>
+            <linearGradient id={`petFlamingoWing${s}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ffe3ef"/>
+              <stop offset="100%" stopColor="#f56aa6"/>
+            </linearGradient>
+            <linearGradient id={`petFlamingoNeck${s}`} x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stopColor="#e04a86"/>
+              <stop offset="100%" stopColor="#ffb6d4"/>
+            </linearGradient>
+          </defs>
+          {/* su yansıması */}
+          <ellipse cx="16" cy="26" rx="9.5" ry="1.7" fill="rgba(70,232,224,0.16)" stroke="rgba(70,232,224,0.35)" strokeWidth="0.5"/>
+          {/* bacaklar */}
+          <path d="M15.2,20.2 L14.8,25.2 M14.8,25.2 L13.9,25.9" stroke="#c23a72" strokeWidth="0.9" strokeLinecap="round"/>
+          <path d="M18.8,20.4 L19.6,24.4 L18.9,25.4" stroke="#c23a72" strokeWidth="0.9" strokeLinecap="round"/>
+          {/* kuyruk tüyleri */}
+          <path d="M7.6,15.4 C4.6,13.8 4.2,18.6 7.4,20.2" fill={`url(#petFlamingoWing${s})`} stroke="#a82d5e" strokeWidth="0.6"/>
+          {/* gövde */}
+          <ellipse className="pet-breathe" cx="15" cy="17" rx="8.2" ry="6.1" fill={`url(#petFlamingoBody${s})`} stroke="#a82d5e" strokeWidth="0.85"/>
+          {/* kanat */}
+          <path d="M11.6,14.6 C14.8,12.8 19.6,13.6 21.2,16.8 C18.6,19.8 13.8,20.2 11.2,18.2 Z" fill={`url(#petFlamingoWing${s})`} stroke="#b53367" strokeWidth="0.6"/>
+          <path d="M13.4,16.4 C15.6,15.4 18.2,15.6 19.8,16.9 M13.0,17.8 C15.2,16.9 17.6,17.1 19.2,18.2" stroke="rgba(255,255,255,0.55)" strokeWidth="0.45" strokeLinecap="round"/>
+          {/* boyun */}
+          <path d="M21.2,14.2 C25.4,13.2 25.8,9.2 23.4,6.9" stroke={`url(#petFlamingoNeck${s})`} strokeWidth="2.5" strokeLinecap="round"/>
+          {/* baş */}
+          <circle cx="23.2" cy="6.2" r="2.5" fill={`url(#petFlamingoBody${s})`} stroke="#a82d5e" strokeWidth="0.7"/>
+          {/* ibik */}
+          <path d="M23.8,3.8 C24.6,2.6 25.6,2.2 26.4,2.6 C25.8,3.2 25.2,3.9 24.8,4.5 Z" fill="#ff9fc5" stroke="#b53367" strokeWidth="0.4"/>
+          {/* gaga */}
+          <path d="M21.2,6.5 C19.6,6.9 18.5,7.9 19.1,8.6 C19.9,9.4 21.4,8.1 21.9,7.1 Z" fill="#fff4f8" stroke="#c98aa6" strokeWidth="0.5"/>
+          <path d="M19.1,8.6 C18.8,8.9 18.5,8.9 18.2,8.7 C18.5,8.3 18.9,8.3 19.1,8.6 Z" fill="#2a1622"/>
+          {/* göz + yanak */}
+          <g className="pet-eye">
+            <circle cx="23.6" cy="5.8" r="0.72" fill="#2a1622"/>
+            <circle cx="23.4" cy="5.55" r="0.24" fill="#fff"/>
+          </g>
+          <ellipse cx="24.8" cy="7.2" rx="0.9" ry="0.5" fill="rgba(255,120,170,0.45)"/>
+        </svg>
+      );
     case "aurora":
       return (
         <svg viewBox="0 0 32 24" width="27" height="20" fill="none">
