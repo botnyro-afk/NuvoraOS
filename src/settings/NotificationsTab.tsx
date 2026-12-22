@@ -83,6 +83,16 @@ export function NotificationsTab({
     };
   }, [isPro, notifKnownApps]);
 
+  const requestAccess = async () => {
+    const result = await invoke<string>("request_notification_access").catch(() => "unsupported");
+    setListenerStatus(result === "allowed" ? "winrt-allowed" : result);
+    // Windows only prompts while the answer is still "unspecified"; a denied
+    // answer can only be changed on the Settings page.
+    if (result !== "allowed") {
+      await invoke("open_notification_settings").catch(() => {});
+    }
+  };
+
   const statusText = (() => {
     if (listenerStatus === "winrt-allowed") return t("notif.status.allowed");
     if (listenerStatus === "winrt-denied") return t("notif.status.denied");
@@ -119,7 +129,20 @@ export function NotificationsTab({
           <Toggle checked={notchNotificationsPrivate} onChange={toggleNotchNotificationsPrivate} />
         </SettingRow>
         <SettingRow icon={FlaskConical} label={t("notif.test")} desc={t("notif.test.desc")} action onClick={testNotchNotification} />
-        {statusText && <div className="notif-status">{statusText}</div>}
+        {statusText && (
+          <div className="notif-status">
+            <span>{statusText}</span>
+            {(listenerStatus === "winrt-denied" || listenerStatus === "uia-fallback") && (
+              <button
+                type="button"
+                className="notif-status-btn"
+                onClick={() => void requestAccess()}
+              >
+                {t("notif.status.enable")}
+              </button>
+            )}
+          </div>
+        )}
       </SettingSection>
 
       <SettingSection id="notif-apps" title={t("notif.apps")} defaultOpen>

@@ -4118,6 +4118,19 @@ pub fn open_notification_center() {
     }
 }
 
+/// Opens the Windows page where the notification-listener permission lives, so
+/// a user whose access is off has a button instead of instructions.
+#[cfg(nuvoraos_windows)]
+#[tauri::command]
+pub fn open_notification_settings() {
+    unsafe {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        use windows::Win32::UI::Shell::ShellExecuteA;
+        let _ = ShellExecuteA(Some(HWND(std::ptr::null_mut())), windows::core::PCSTR(c"open".as_ptr() as *const u8), windows::core::PCSTR(c"ms-settings:notifications".as_ptr() as *const u8), windows::core::PCSTR::null(), windows::core::PCSTR::null(), SW_SHOWNORMAL);
+    }
+}
+
 #[tauri::command]
 pub fn select_media_session(id: Option<String>) {
     if let Ok(mut selected) = crate::services::SELECTED_MEDIA_SOURCE.lock() {

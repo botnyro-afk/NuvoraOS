@@ -194,6 +194,8 @@ fn main() {
             open_wifi_settings,
             open_sound_settings,
             open_notification_center,
+            open_notification_settings,
+            notifications::request_notification_access,
             set_ignore_cursor_events,
             set_season_pointer_wanted,
             show_pet_follow,

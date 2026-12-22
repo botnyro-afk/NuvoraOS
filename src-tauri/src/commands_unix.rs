@@ -168,6 +168,9 @@ pub fn open_sound_settings() {
 pub fn open_notification_center() {}
 
 #[tauri::command]
+pub fn open_notification_settings() {}
+
+#[tauri::command]
 pub fn open_bluetooth_settings() {
     let _ = Command::new("bluetoothctl").arg("show").spawn();
 }

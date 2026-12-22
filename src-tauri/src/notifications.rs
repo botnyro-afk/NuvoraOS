@@ -310,3 +310,38 @@ pub fn notifications_listener_status() -> String {
         "unsupported".to_string()
     }
 }
+
+/// Asks Windows for the notification-listener permission (the prompt only
+/// appears while the access is still "unspecified"), and reports the result.
+/// A denied answer means the user has to allow it in Settings, which is what
+/// the notification settings button is for.
+#[tauri::command]
+pub fn request_notification_access() -> String {
+    #[cfg(nuvoraos_windows)]
+    {
+        use windows::UI::Notifications::Management::{
+            UserNotificationListener, UserNotificationListenerAccessStatus,
+        };
+        let Ok(listener) = UserNotificationListener::Current() else {
+            return "unsupported".to_string();
+        };
+        if let Ok(status) = listener.GetAccessStatus() {
+            if status == UserNotificationListenerAccessStatus::Allowed {
+                return "allowed".to_string();
+            }
+        }
+        let status = listener
+            .RequestAccessAsync()
+            .and_then(|operation| operation.get())
+            .unwrap_or(UserNotificationListenerAccessStatus::Denied);
+        match status {
+            UserNotificationListenerAccessStatus::Allowed => "allowed".to_string(),
+            UserNotificationListenerAccessStatus::Denied => "denied".to_string(),
+            _ => "unspecified".to_string(),
+        }
+    }
+    #[cfg(not(nuvoraos_windows))]
+    {
+        "unsupported".to_string()
+    }
+}

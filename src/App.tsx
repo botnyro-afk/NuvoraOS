@@ -30,6 +30,7 @@ import { NotchWhatsNew } from "./components/NotchWhatsNew";
 import { useStopwatch } from "./hooks/useStopwatch";
 import { t as translate, useT, dateLocale } from "./i18n";
 import { NotchShelf, useShelf } from "./components/NotchShelf";
+import { NotchNotificationCenter, parseNotifHistory, type NotchNotifItem } from "./components/NotchNotifications";
 import { parseCcLayout, parsePanelOrder, resolveCcLayout, type CcKind } from "./panelOrder";
 import { NotchProgressBorder } from "./components/NotchProgressBorder";
 import { WellbeingHubIcon, WellbeingHubPanel, type WellbeingTab } from "./components/FocusPomodoroPanel";
@@ -730,7 +731,7 @@ function App() {
   const wifiConnected = wifiStatus?.connected ?? false;
   const [bluetoothEnabled, setBluetoothEnabled] = useState(true);
   const [settingsLegacyMode, setSettingsLegacyMode] = useState(() => localStorage.getItem("nuvoraos-legacy-mode") === "true");
-  const [ccView, setCcView] = useState<'main' | 'wifi' | 'bluetooth' | 'audio'>('main');
+  const [ccView, setCcView] = useState<'main' | 'wifi' | 'bluetooth' | 'audio' | 'notifications'>('main');
   const [wellbeingOpen, setWellbeingOpen] = useState(false);
   const [wellbeingTab, setWellbeingTab] = useState<WellbeingTab>(() => {
     try {
@@ -749,7 +750,8 @@ function App() {
     }
   }, []);
   const [breathPinned, setBreathPinned] = useState(false);
-  const showConnections = !settingsLegacyMode && ccView !== 'main';
+  const showConnections = !settingsLegacyMode && (ccView === 'wifi' || ccView === 'bluetooth' || ccView === 'audio');
+  const showNotifCenter = ccView === 'notifications';
   const [lanStatus, setLanStatus] = useState<{ present: boolean; connected: boolean; name: string } | null>(null);
   const showLan = !settingsLegacyMode && !!lanStatus?.connected && !(wifiStatus?.enabled && wifiStatus.connected);
   const [batterySaverEnabled, setBatterySaverEnabled] = useState(false);
@@ -1668,6 +1670,11 @@ function App() {
     title: string;
     body: string;
   } | null>(null);
+  // Notification centre history, newest first, persisted so it survives a
+  // window reload. The transient pill disappears; this list does not.
+  const [notifHistory, setNotifHistory] = useState<NotchNotifItem[]>(() =>
+    parseNotifHistory(localStorage.getItem("nuvoraos-notif-history"))
+  );
   const notifTimerRef = useRef<any>(null);
 
   const cycleMediaSkin = useCallback((e: React.MouseEvent) => {
@@ -3378,6 +3385,12 @@ function App() {
           localStorage.setItem("nuvoraos-notif-known-apps", JSON.stringify(next));
           invoke("save_setting", { key: "nuvoraos-notif-known-apps", value: JSON.stringify(next) }).catch(() => {});
         }
+        const entry: NotchNotifItem = { ...event.payload, at: Date.now() };
+        setNotifHistory((prev) => {
+          const next = [entry, ...prev].slice(0, 20);
+          localStorage.setItem("nuvoraos-notif-history", JSON.stringify(next));
+          return next;
+        });
         setActiveNotif(event.payload);
         if (notchMode === "peek") triggerEventPeek(4800);
         if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
@@ -4313,7 +4326,8 @@ function App() {
                             onClick={(e) => {
                               e.stopPropagation();
                               setActiveNotif(null);
-                              invoke("open_notification_center").catch(() => {});
+                              setNuvoraOSMode('command-center');
+                              setCcView('notifications');
                             }}
                             onContextMenu={(e) => {
                               e.preventDefault();
@@ -4913,7 +4927,25 @@ function App() {
                       />
                     )}
 
-                    <div style={{ display: showConnections || aiVisible || wellbeingVisible ? 'none' : 'contents' }}>
+                    {showNotifCenter && !aiVisible && !wellbeingVisible && (
+                      <NotchNotificationCenter
+                        items={notifHistory}
+                        onDismiss={(id) =>
+                          setNotifHistory((prev) => {
+                            const next = prev.filter((item) => item.id !== id);
+                            localStorage.setItem("nuvoraos-notif-history", JSON.stringify(next));
+                            return next;
+                          })
+                        }
+                        onClear={() => {
+                          setNotifHistory([]);
+                          localStorage.removeItem("nuvoraos-notif-history");
+                        }}
+                        onBack={() => setCcView('main')}
+                      />
+                    )}
+
+                    <div style={{ display: showConnections || showNotifCenter || aiVisible || wellbeingVisible ? 'none' : 'contents' }}>
                     {ccPage === 0 ? (
                     <div className="cc-page cc-page-main">
                     {/* Pills Grid */}
@@ -5056,12 +5088,18 @@ function App() {
                         <TrayIcon />
                       </button>
                       <button
-                        className="cc-circular-btn"
+                        className={`cc-circular-btn ${showNotifCenter ? 'active' : ''}`}
                         style={ccStyle("buttons", "notifications")}
                         {...tip(t("cc.notifications"))}
-                        onClick={(e) => { e.stopPropagation(); invoke("open_notification_center"); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAiOpen(false);
+                          setWellbeingOpen(false);
+                          setCcView((view) => (view === 'notifications' ? 'main' : 'notifications'));
+                        }}
                       >
                         <BellIcon />
+                        {notifHistory.length > 0 && <span className="cc-notif-dot" />}
                       </button>
                       <button
                         className="cc-circular-btn"

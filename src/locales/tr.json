@@ -1203,5 +1203,12 @@
   "notif.status.denied": "Windows bildirim erişimi kapalı. Ayarlar > Gizlilik ve güvenlik > Bildirimler bölümünden izin ver.",
   "notif.status.fallback": "Windows erişimi yok; bildirimler ekrandan okunmaya çalışılıyor.",
   "notif.status.unsupported": "Bu platformda bildirim yakalama desteklenmiyor.",
-  "badge.new": "YENİ"
+  "badge.new": "YENİ",
+  "notif.status.openSettings": "Windows bildirim ayarlarını aç",
+  "notif.status.enable": "Bildirim erişimini aç",
+  "notifCenter.title": "Bildirimler",
+  "notifCenter.clear": "Temizle",
+  "notifCenter.empty": "Bildirim yok",
+  "notifCenter.back": "Geri",
+  "notifCenter.dismiss": "Kapat"
 }

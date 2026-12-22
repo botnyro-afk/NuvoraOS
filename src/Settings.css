@@ -5375,3 +5375,28 @@ input:checked + .slider:before {
   border-radius: 4px;
   object-fit: contain;
 }
+
+.notif-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.notif-status-btn {
+  flex-shrink: 0;
+  border: 1px solid rgba(124, 108, 255, 0.35);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #d9d2ff;
+  background: rgba(124, 108, 255, 0.14);
+  transition: background 0.15s ease;
+}
+
+.notif-status-btn:hover {
+  background: rgba(124, 108, 255, 0.24);
+}
